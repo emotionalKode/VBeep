@@ -12,7 +12,6 @@ struct ThroughputPoint: Identifiable {
 final class NetworkMonitor: ObservableObject {
     @Published private(set) var sample = NetworkSample.empty
     @Published private(set) var history: [ThroughputPoint] = []
-    @Published private(set) var publicInternetState = PublicInternetState.checking
 
     private let sampler = NetworkSampler()
     private let publicInternetProbe = PublicInternetProbe()
@@ -23,6 +22,7 @@ final class NetworkMonitor: ObservableObject {
     private var nextPublicProbeDate = Date.distantPast
     private var probeStartedWhileIdle = false
     private var suppressProbeTrafficUntil = Date.distantPast
+    private var lastNetworkSignature: String?
 
     init() {
         start()
@@ -59,6 +59,7 @@ final class NetworkMonitor: ObservableObject {
     private func collectSample() {
         let now = Date()
         let rawSample = sampler.sample(settings: Preferences.current(), at: now)
+        refreshProbeScheduleIfNetworkChanged(rawSample)
         startPublicProbeIfNeeded(using: rawSample, at: now)
 
         var nextSample = rawSample.confirmingPublicInternet(sampledPublicInternetState)
@@ -97,17 +98,28 @@ final class NetworkMonitor: ObservableObject {
                 self.sampledPublicInternetState = state
                 self.publicProbeRunning = false
                 self.nextPublicProbeDate = completedAt.addingTimeInterval(
-                    state == .reachable ? 5 : 2
+                    state == .reachable ? 15 : 5
                 )
                 if self.probeStartedWhileIdle {
                     self.suppressProbeTrafficUntil = completedAt.addingTimeInterval(0.8)
                 }
-                DispatchQueue.main.async {
-                    self.publicInternetState = state
-                }
                 self.collectSample()
             }
         }
+    }
+
+    private func refreshProbeScheduleIfNetworkChanged(_ sample: NetworkSample) {
+        let signature = [
+            sample.pathKind.rawValue,
+            sample.activeInterface ?? "",
+            sample.physicalInterface ?? ""
+        ].joined(separator: "|")
+
+        if let lastNetworkSignature,
+           signature != lastNetworkSignature {
+            nextPublicProbeDate = .distantPast
+        }
+        lastNetworkSignature = signature
     }
 
     private func apply(_ nextSample: NetworkSample) {

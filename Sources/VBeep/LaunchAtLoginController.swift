@@ -9,7 +9,7 @@ final class LaunchAtLoginController: ObservableObject {
     @Published private(set) var errorMessage: String?
 
     init() {
-        refresh()
+        refreshStatus()
     }
 
     func setEnabled(_ enabled: Bool) {
@@ -28,14 +28,14 @@ final class LaunchAtLoginController: ObservableObject {
             errorMessage = error.localizedDescription
         }
 
-        refresh()
+        refreshStatus()
     }
 
     func openLoginItemsSettings() {
         SMAppService.openSystemSettingsLoginItems()
     }
 
-    private func refresh() {
+    func refreshStatus() {
         switch SMAppService.mainApp.status {
         case .enabled:
             isEnabled = true

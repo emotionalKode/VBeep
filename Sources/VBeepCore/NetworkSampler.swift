@@ -10,8 +10,8 @@ public final class NetworkSampler {
     private let physicalLinkRefreshInterval: TimeInterval
 
     public init(
-        routeRefreshInterval: TimeInterval = 3,
-        physicalLinkRefreshInterval: TimeInterval = 1
+        routeRefreshInterval: TimeInterval = 5,
+        physicalLinkRefreshInterval: TimeInterval = 3
     ) {
         self.routeRefreshInterval = routeRefreshInterval
         self.physicalLinkRefreshInterval = physicalLinkRefreshInterval
@@ -37,19 +37,23 @@ public final class NetworkSampler {
         )
 
         if detection.pathKind != .offline {
-            let physicalLinkIsUsable: Bool?
-            if let physicalInterface = detection.physicalInterface {
-                physicalLinkIsUsable = physicalLinkReading(
-                    interfaceName: physicalInterface,
-                    at: date
-                )?.isUsable
-            } else {
-                physicalLinkIsUsable = false
+            let candidates = NetworkDetector.physicalInterfaceCandidates(
+                interfaces: interfaces,
+                routes: cachedRoutes
+            )
+            let physicalStatus = evaluatePhysicalLinks(
+                candidates,
+                at: date
+            )
+            if let selected = physicalStatus.selected {
+                detection = NetworkDetector.applyingPhysicalInterface(
+                    selected,
+                    to: detection
+                )
             }
-
             detection = NetworkDetector.enforcePhysicalLink(
                 detection: detection,
-                physicalLinkIsUsable: physicalLinkIsUsable
+                physicalLinkIsUsable: physicalStatus.isUsable
             )
         }
 
@@ -67,11 +71,13 @@ public final class NetworkSampler {
             let elapsed = max(date.timeIntervalSince(previousDate), 0.001)
             let receivedDelta = CounterMath.delta(
                 current: active.receivedBytes,
-                previous: previous.received
+                previous: previous.received,
+                counterWidth: active.counterWidth
             )
             let sentDelta = CounterMath.delta(
                 current: active.sentBytes,
-                previous: previous.sent
+                previous: previous.sent,
+                counterWidth: active.counterWidth
             )
             downloadSpeed = Double(receivedDelta) / elapsed
             uploadSpeed = Double(sentDelta) / elapsed
@@ -93,7 +99,8 @@ public final class NetworkSampler {
             downloadBytesPerSecond: downloadSpeed,
             uploadBytesPerSecond: uploadSpeed,
             interfaces: interfaces,
-            defaultInterfaces: cachedRoutes.defaultInterfaces
+            defaultInterfaces: cachedRoutes.defaultInterfaces,
+            vpnRouteScope: detection.vpnRouteScope
         )
     }
 
@@ -109,5 +116,32 @@ public final class NetworkSampler {
         let reading = PhysicalLinkReader.read(interfaceName: interfaceName)
         physicalLinkCache[interfaceName] = (checkedAt: date, reading: reading)
         return reading
+    }
+
+    private func evaluatePhysicalLinks(
+        _ candidates: [InterfaceReading],
+        at date: Date
+    ) -> (selected: InterfaceReading?, isUsable: Bool?) {
+        guard !candidates.isEmpty else {
+            return (nil, false)
+        }
+
+        var sawUnknown = false
+        for candidate in candidates {
+            let status = physicalLinkReading(
+                interfaceName: candidate.name,
+                at: date
+            )?.isUsable
+            switch status {
+            case true:
+                return (candidate, true)
+            case nil:
+                sawUnknown = true
+            case false:
+                continue
+            }
+        }
+
+        return (nil, sawUnknown ? nil : false)
     }
 }

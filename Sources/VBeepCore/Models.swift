@@ -31,6 +31,12 @@ public enum DetectionMode: String, CaseIterable, Sendable {
     }
 }
 
+public enum VPNRouteScope: String, Equatable, Sendable {
+    case fullTunnel
+    case splitTunnel
+    case manual
+}
+
 public struct DetectionSettings: Equatable, Sendable {
     public var mode: DetectionMode
     public var manualInterface: String?
@@ -49,23 +55,32 @@ public struct InterfaceReading: Identifiable, Equatable, Sendable {
     public let addresses: [String]
     public let receivedBytes: UInt64
     public let sentBytes: UInt64
+    public let counterWidth: UInt64
 
     public init(
         name: String,
         isUp: Bool,
         addresses: [String],
         receivedBytes: UInt64,
-        sentBytes: UInt64
+        sentBytes: UInt64,
+        counterWidth: UInt64 = 0
     ) {
         self.name = name
         self.isUp = isUp
         self.addresses = addresses
         self.receivedBytes = receivedBytes
         self.sentBytes = sentBytes
+        self.counterWidth = counterWidth
     }
 
     public var isVPNLike: Bool {
         ["utun", "ppp", "ipsec", "tun", "tap", "wg"].contains {
+            name.hasPrefix($0)
+        }
+    }
+
+    public var isAutomaticallyDetectedVPN: Bool {
+        ["utun", "ppp", "ipsec", "wg"].contains {
             name.hasPrefix($0)
         }
     }
@@ -133,6 +148,8 @@ public struct NetworkSample: Sendable {
     public let uploadBytesPerSecond: Double
     public let interfaces: [InterfaceReading]
     public let defaultInterfaces: [String]
+    public let vpnRouteScope: VPNRouteScope?
+    public let publicInternetState: PublicInternetState
 
     public init(
         timestamp: Date,
@@ -143,7 +160,9 @@ public struct NetworkSample: Sendable {
         downloadBytesPerSecond: Double,
         uploadBytesPerSecond: Double,
         interfaces: [InterfaceReading],
-        defaultInterfaces: [String]
+        defaultInterfaces: [String],
+        vpnRouteScope: VPNRouteScope? = nil,
+        publicInternetState: PublicInternetState = .checking
     ) {
         self.timestamp = timestamp
         self.pathKind = pathKind
@@ -154,6 +173,8 @@ public struct NetworkSample: Sendable {
         self.uploadBytesPerSecond = uploadBytesPerSecond
         self.interfaces = interfaces
         self.defaultInterfaces = defaultInterfaces
+        self.vpnRouteScope = vpnRouteScope
+        self.publicInternetState = publicInternetState
     }
 
     public var totalBytesPerSecond: Double {
@@ -167,8 +188,11 @@ public struct NetworkSample: Sendable {
     public func confirmingPublicInternet(
         _ state: PublicInternetState
     ) -> NetworkSample {
-        guard state != .reachable else {
-            return self
+        if state == .reachable {
+            if pathKind == .offline {
+                return replacingPublicInternetState(.checking)
+            }
+            return replacingPublicInternetState(.reachable)
         }
 
         let reason = state == .checking
@@ -184,7 +208,9 @@ public struct NetworkSample: Sendable {
             downloadBytesPerSecond: 0,
             uploadBytesPerSecond: 0,
             interfaces: interfaces,
-            defaultInterfaces: defaultInterfaces
+            defaultInterfaces: defaultInterfaces,
+            vpnRouteScope: vpnRouteScope,
+            publicInternetState: state
         )
     }
 
@@ -198,7 +224,27 @@ public struct NetworkSample: Sendable {
             downloadBytesPerSecond: 0,
             uploadBytesPerSecond: 0,
             interfaces: interfaces,
-            defaultInterfaces: defaultInterfaces
+            defaultInterfaces: defaultInterfaces,
+            vpnRouteScope: vpnRouteScope,
+            publicInternetState: publicInternetState
+        )
+    }
+
+    private func replacingPublicInternetState(
+        _ state: PublicInternetState
+    ) -> NetworkSample {
+        NetworkSample(
+            timestamp: timestamp,
+            pathKind: pathKind,
+            activeInterface: activeInterface,
+            physicalInterface: physicalInterface,
+            reason: reason,
+            downloadBytesPerSecond: downloadBytesPerSecond,
+            uploadBytesPerSecond: uploadBytesPerSecond,
+            interfaces: interfaces,
+            defaultInterfaces: defaultInterfaces,
+            vpnRouteScope: vpnRouteScope,
+            publicInternetState: state
         )
     }
 
@@ -211,6 +257,7 @@ public struct NetworkSample: Sendable {
         downloadBytesPerSecond: 0,
         uploadBytesPerSecond: 0,
         interfaces: [],
-        defaultInterfaces: []
+        defaultInterfaces: [],
+        publicInternetState: .checking
     )
 }

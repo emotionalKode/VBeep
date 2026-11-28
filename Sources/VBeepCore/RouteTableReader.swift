@@ -2,19 +2,37 @@ import Foundation
 
 public enum RouteTableReader {
     public static func read(knownInterfaces: Set<String>) -> RoutingTable {
-        let ipv4 = run(
+        let output = run(
             executable: "/usr/sbin/netstat",
-            arguments: ["-rn", "-f", "inet"]
-        ).map {
-            RouteTableParser.parse($0, knownInterfaces: knownInterfaces, family: .ipv4)
-        } ?? .empty
+            arguments: ["-rn"]
+        ) ?? ""
+        return parse(output, knownInterfaces: knownInterfaces)
+    }
 
-        let ipv6 = run(
-            executable: "/usr/sbin/netstat",
-            arguments: ["-rn", "-f", "inet6"]
-        ).map {
-            RouteTableParser.parse($0, knownInterfaces: knownInterfaces, family: .ipv6)
-        } ?? .empty
+    public static func parse(
+        _ output: String,
+        knownInterfaces: Set<String>
+    ) -> RoutingTable {
+        let ipv4Text = section(
+            named: "Internet:",
+            stoppingBefore: "Internet6:",
+            in: output
+        )
+        let ipv6Text = section(
+            named: "Internet6:",
+            stoppingBefore: nil,
+            in: output
+        )
+        let ipv4 = RouteTableParser.parse(
+            ipv4Text,
+            knownInterfaces: knownInterfaces,
+            family: .ipv4
+        )
+        let ipv6 = RouteTableParser.parse(
+            ipv6Text,
+            knownInterfaces: knownInterfaces,
+            family: .ipv6
+        )
 
         return merge(ipv4: ipv4, ipv6: ipv6)
     }
@@ -37,6 +55,36 @@ public enum RouteTableReader {
     private static func unique(_ values: [String]) -> [String] {
         var seen = Set<String>()
         return values.filter { seen.insert($0).inserted }
+    }
+
+    private static func section(
+        named header: String,
+        stoppingBefore nextHeader: String?,
+        in output: String
+    ) -> String {
+        var lines: [String] = []
+        var collecting = false
+
+        for rawLine in output.split(
+            omittingEmptySubsequences: false,
+            whereSeparator: \.isNewline
+        ) {
+            let line = String(rawLine)
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed == header {
+                collecting = true
+                lines.append(line)
+                continue
+            }
+            if collecting, let nextHeader, trimmed == nextHeader {
+                break
+            }
+            if collecting {
+                lines.append(line)
+            }
+        }
+
+        return lines.joined(separator: "\n")
     }
 
     private static func run(executable: String, arguments: [String]) -> String? {

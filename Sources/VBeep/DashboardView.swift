@@ -165,10 +165,18 @@ struct DashboardView: View {
     }
 
     private var publicInternetLabel: String {
-        switch monitor.publicInternetState {
+        switch sample.publicInternetState {
         case .checking:
             return "正在确认公网可达性"
         case .reachable:
+            if sample.pathKind == .vpn {
+                switch sample.vpnRouteScope {
+                case .fullTunnel:
+                    return "公网可达 · 经 VPN 路径"
+                case .splitTunnel, .manual, .none:
+                    return "公网可达 · VPN 出口未验证"
+                }
+            }
             return "公网可达"
         case .unreachable:
             return "公网不可达"

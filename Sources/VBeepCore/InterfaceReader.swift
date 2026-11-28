@@ -3,6 +3,7 @@ import Foundation
 
 public enum InterfaceReader {
     public static func read() -> [InterfaceReading] {
+        let counters64 = InterfaceCounter64Reader.read()
         var firstAddress: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&firstAddress) == 0, let firstAddress else {
             return []
@@ -14,6 +15,7 @@ public enum InterfaceReader {
             var addresses: [String] = []
             var receivedBytes: UInt64 = 0
             var sentBytes: UInt64 = 0
+            var counterWidth: UInt64 = 0
         }
 
         var builders: [String: Builder] = [:]
@@ -42,18 +44,21 @@ public enum InterfaceReader {
                 let data = dataPointer.assumingMemoryBound(to: if_data.self).pointee
                 builder.receivedBytes = max(builder.receivedBytes, UInt64(data.ifi_ibytes))
                 builder.sentBytes = max(builder.sentBytes, UInt64(data.ifi_obytes))
+                builder.counterWidth = UInt64(UInt32.max) + 1
             }
 
             builders[name] = builder
         }
 
         return builders.map { name, builder in
-            InterfaceReading(
+            let counters = counters64[name]
+            return InterfaceReading(
                 name: name,
                 isUp: builder.isUp,
                 addresses: builder.addresses,
-                receivedBytes: builder.receivedBytes,
-                sentBytes: builder.sentBytes
+                receivedBytes: counters?.receivedBytes ?? builder.receivedBytes,
+                sentBytes: counters?.sentBytes ?? builder.sentBytes,
+                counterWidth: counters == nil ? builder.counterWidth : 0
             )
         }
         .sorted { left, right in

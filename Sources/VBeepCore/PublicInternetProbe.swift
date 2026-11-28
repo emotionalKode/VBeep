@@ -7,12 +7,17 @@ public enum PublicInternetState: Equatable, Sendable {
 }
 
 public final class PublicInternetProbe {
+    private struct Endpoint {
+        let url: URL
+        let responseKind: PublicInternetResponseKind
+    }
+
     private let queue = DispatchQueue(
         label: "com.vbeep.public-internet-probe",
         qos: .utility
     )
     private let session: URLSession
-    private let endpoints: [URL]
+    private let endpoints: [Endpoint]
     private var isRunning = false
 
     public init() {
@@ -26,8 +31,18 @@ public final class PublicInternetProbe {
         configuration.timeoutIntervalForResource = 2.5
         session = URLSession(configuration: configuration)
         endpoints = [
-            URL(string: "https://captive.apple.com/hotspot-detect.html")!,
-            URL(string: "https://www.apple.com/library/test/success.html")!
+            Endpoint(
+                url: URL(string: "https://captive.apple.com/hotspot-detect.html")!,
+                responseKind: .appleSuccessPage
+            ),
+            Endpoint(
+                url: URL(string: "https://www.apple.com/library/test/success.html")!,
+                responseKind: .appleSuccessPage
+            ),
+            Endpoint(
+                url: URL(string: "https://www.cloudflare.com/cdn-cgi/trace")!,
+                responseKind: .cloudflareTrace
+            )
         ]
     }
 
@@ -43,52 +58,75 @@ public final class PublicInternetProbe {
                 return
             }
             self.isRunning = true
-            let group = DispatchGroup()
-            var anySuccess = false
-
-            for endpoint in self.endpoints {
-                var request = URLRequest(url: endpoint)
-                request.httpMethod = "GET"
-                request.cachePolicy = .reloadIgnoringLocalCacheData
-                request.timeoutInterval = 2
-
-                group.enter()
-                let task = self.session.dataTask(with: request) {
-                    [weak self] data, response, error in
-                    guard let self else {
-                        return
-                    }
-
-                    self.queue.async {
-                        if self.isSuccessful(data: data, response: response, error: error) {
-                            anySuccess = true
-                        }
-                        group.leave()
-                    }
-                }
-                task.resume()
-            }
-
-            group.notify(queue: self.queue) {
-                self.isRunning = false
-                completion(anySuccess ? .reachable : .unreachable)
-            }
+            self.attempt(index: 0, completion: completion)
         }
     }
 
-    private func isSuccessful(
+    private func attempt(
+        index: Int,
+        completion: @escaping @Sendable (PublicInternetState) -> Void
+    ) {
+        guard index < endpoints.count else {
+            isRunning = false
+            completion(.unreachable)
+            return
+        }
+
+        let endpoint = endpoints[index]
+        var request = URLRequest(url: endpoint.url)
+        request.httpMethod = "GET"
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.timeoutInterval = 2
+
+        let task = session.dataTask(with: request) { [weak self] data, response, error in
+            guard let self else {
+                return
+            }
+
+            self.queue.async {
+                let statusCode = (response as? HTTPURLResponse)?.statusCode
+                if error == nil,
+                   let statusCode,
+                   PublicInternetResponseValidator.isSuccess(
+                       statusCode: statusCode,
+                       data: data,
+                       responseKind: endpoint.responseKind
+                   ) {
+                    self.isRunning = false
+                    completion(.reachable)
+                } else {
+                    self.attempt(index: index + 1, completion: completion)
+                }
+            }
+        }
+        task.resume()
+    }
+}
+
+public enum PublicInternetResponseValidator {
+    public static func isSuccess(
+        statusCode: Int,
         data: Data?,
-        response: URLResponse?,
-        error: Error?
+        responseKind: PublicInternetResponseKind = .appleSuccessPage
     ) -> Bool {
-        guard error == nil,
-              let httpResponse = response as? HTTPURLResponse,
-              (200..<400).contains(httpResponse.statusCode),
+        guard (200..<400).contains(statusCode),
               let data,
               let body = String(data: data, encoding: .utf8) else {
             return false
         }
 
-        return body.localizedCaseInsensitiveContains("Success")
+        let compact = body.lowercased().filter { !$0.isWhitespace }
+        switch responseKind {
+        case .appleSuccessPage:
+            return compact.contains("<title>success</title>")
+                || compact == "success"
+        case .cloudflareTrace:
+            return compact.contains("colo=")
+        }
     }
+}
+
+public enum PublicInternetResponseKind {
+    case appleSuccessPage
+    case cloudflareTrace
 }

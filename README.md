@@ -15,12 +15,15 @@ VBeep 是一个原生 macOS 菜单栏网络状态灯：
 ## 特性
 
 - 直接读取网卡收发计数，不抓包，不需要管理员权限
+- 使用 64 位接口计数器，并区分正常回绕与接口重建
 - 同时解析 IPv4/IPv6 路由表
 - 自动识别全隧道 VPN 和带有效地址/路由的分隧道 VPN
 - 支持 `utun`、`ppp`、`ipsec`、`tun`、`tap`、`wg`
+- 自动模式排除通用 `tun`/`tap`，避免误认 Docker 或虚拟机网络；需要时可在设置中手动指定
 - 自动忽略只有链路本地地址的 macOS 常驻 `utun`
 - 物理 Wi‑Fi/Ethernet 链路失效时优先显示离线，不把残留 VPN 隧道算作在线
-- 使用 Apple HTTPS 校验地址确认公网实际可达，欠费、运营商中断或强制门户会显示离线
+- 多网卡时检查全部可用物理链路，避免错误绑定到已断开的接口
+- 使用公开 HTTPS 校验地址确认公网实际可达，欠费、运营商中断或强制门户会显示离线
 - 可在设置中手动指定 VPN 接口
 - 可在设置中启用登录时自动启动
 - 公网探测无遥测，无第三方依赖
@@ -38,10 +41,11 @@ VBeep 是一个原生 macOS 菜单栏网络状态灯：
 | 网络扩展或系统扩展 | 不需要 |
 | 外部依赖 | 无 |
 
-应用会使用系统自带的 `/usr/sbin/netstat` 和 `/usr/sbin/ipconfig` 读取路由与物理链路状态，并通过以下 Apple HTTPS 地址确认公网可达：
+应用会使用系统自带的 `/usr/sbin/netstat` 和 `/usr/sbin/ipconfig` 读取路由与物理链路状态，并通过以下公开 HTTPS 地址确认公网可达：
 
 - `https://captive.apple.com/hotspot-detect.html`
 - `https://www.apple.com/library/test/success.html`
+- `https://www.cloudflare.com/cdn-cgi/trace`（回退校验）
 
 如果网络环境禁止访问这些地址，VBeep 会将其判定为公网不可达。VPN 连接、Wi‑Fi 和运营商网络必须能够正常完成 HTTPS 校验。
 
@@ -92,7 +96,15 @@ swift run --disable-sandbox VBeepCoreChecks
 
 VPN 应用的接口名不是固定值。`utun0`、`utun1` 等通常由 macOS 自身占用，因此 VBeep 不会仅凭接口存在就判定为 VPN。
 
-公网可达性每 5 秒确认一次，离线时每 2 秒重试。VPN 空闲时会屏蔽探测自身产生的少量流量，避免把公网测试误判为用户 VPN 吞吐。
+分隧道模式下，公网探测可能经由直连网络，因此面板会显示“VPN 出口未验证”。紫灯表示检测到了 VPN 路径和吞吐，不等同于 VPN 服务器健康检查。
+
+公网可达性在稳定时每 15 秒确认一次，离线时每 5 秒重试，并在网络路径变化时立即重新探测。VPN 空闲时会屏蔽探测自身产生的少量流量，避免把公网测试误判为用户 VPN 吞吐。
+
+CI 会在 macOS 14 和 macOS 15 上编译、运行核心检查、验证图标脚本并打包应用。
+
+## 许可证
+
+源代码公开可见，但保留所有权利。许可条款见 [LICENSE](LICENSE)。
 
 ---
 

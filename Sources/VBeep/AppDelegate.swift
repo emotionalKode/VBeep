@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var preferencesWindow: NSWindow?
     private var iconTimer: Timer?
     private var iconPhaseStartedAt = Date()
+    private let lampFrames = MenuBarFrameStore()
     private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -71,6 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateStatusIcon(force: true)
         updatePulseTimer(for: sample)
         statusItem?.button?.toolTip = tooltip(for: sample)
+        statusItem?.button?.setAccessibilityValue(accessibilitySummary(for: sample))
     }
 
     private func updatePulseTimer(for sample: NetworkSample) {
@@ -81,7 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if shouldAnimate, iconTimer == nil {
             iconPhaseStartedAt = Date()
             let timer = Timer(
-                timeInterval: 1.0 / 30.0,
+                timeInterval: 1.0 / 10.0,
                 target: self,
                 selector: #selector(animationTick),
                 userInfo: nil,
@@ -113,8 +115,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         let phase = Date().timeIntervalSince(iconPhaseStartedAt)
-        button.image = MenuBarLampRenderer.image(for: sample, phase: phase)
-        button.toolTip = tooltip(for: sample)
+        let image = lampFrames.image(for: sample, elapsed: phase)
+        if button.image !== image {
+            button.image = image
+        }
     }
 
     private func tooltip(for sample: NetworkSample) -> String {
@@ -128,6 +132,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             status = sample.pathKind.displayName
         }
         return "\(status) · \(interface)\n↓ \(Formatting.rate(sample.downloadBytesPerSecond))  ↑ \(Formatting.rate(sample.uploadBytesPerSecond))"
+    }
+
+    private func accessibilitySummary(for sample: NetworkSample) -> String {
+        let publicState: String
+        switch sample.publicInternetState {
+        case .checking:
+            publicState = "正在确认公网"
+        case .reachable:
+            publicState = "公网可达"
+        case .unreachable:
+            publicState = "公网不可达"
+        }
+        return "\(sample.pathKind.displayName)，\(publicState)"
     }
 
     @objc private func togglePopover() {

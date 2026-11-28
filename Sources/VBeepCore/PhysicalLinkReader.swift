@@ -62,7 +62,9 @@ public enum PhysicalLinkReader {
 
     private static func isValidInterfaceName(_ name: String) -> Bool {
         !name.isEmpty && name.unicodeScalars.allSatisfy {
-            CharacterSet.alphanumerics.contains($0)
+            CharacterSet.alphanumerics
+                .union(CharacterSet(charactersIn: "._-"))
+                .contains($0)
         }
     }
 }

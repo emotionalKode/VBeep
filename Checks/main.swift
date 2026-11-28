@@ -56,6 +56,25 @@ do {
     )
     try expectEqual(routeTable.interfaceRouteCounts["utun5"], 1, "分隧道路由计数")
 
+    let combinedRoutes = RouteTableReader.parse(
+        """
+        Routing tables
+
+        Internet:
+        Destination        Gateway            Flags        Netif Expire
+        default            link#21            UCSg         utun4
+        default            192.168.5.1        UGScIg       en1
+
+        Internet6:
+        Destination        Gateway            Flags        Netif Expire
+        default            fe80::%utun0       UGcIg        utun0
+        default            fd00:1234::/64     UGcg         utun4
+        """,
+        knownInterfaces: ["utun0", "utun4", "en1"]
+    )
+    try expectEqual(combinedRoutes.primaryDefaultInterface, "utun4", "合并路由读取")
+    try expectEqual(combinedRoutes.defaultInterfaces, ["utun4", "en1"], "IPv4/IPv6 默认路由合并")
+
     let ipv6Table = RouteTableParser.parse(
         """
         Internet6:
@@ -91,6 +110,7 @@ do {
     try expectEqual(fullTunnel.pathKind, .vpn, "全隧道检测")
     try expectEqual(fullTunnel.activeInterface, "utun4", "全隧道 VPN 接口")
     try expectEqual(fullTunnel.physicalInterface, "en1", "物理接口")
+    try expectEqual(fullTunnel.vpnRouteScope, .fullTunnel, "全隧道范围")
 
     let directRoutes = RoutingTable(
         primaryDefaultInterface: "en1",
@@ -121,6 +141,51 @@ do {
     )
     try expectEqual(split.pathKind, .vpn, "分隧道检测")
     try expectEqual(split.activeInterface, "utun5", "分隧道接口")
+    try expectEqual(split.vpnRouteScope, .splitTunnel, "分隧道范围")
+
+    let genericTun = interface("tun0", address: "10.99.0.1")
+    let genericTunRoutes = RoutingTable(
+        primaryDefaultInterface: "tun0",
+        defaultInterfaces: ["tun0"],
+        interfaceRouteCounts: ["tun0": 4]
+    )
+    let genericAuto = NetworkDetector.detect(
+        interfaces: [genericTun],
+        routes: genericTunRoutes,
+        settings: DetectionSettings()
+    )
+    try expectEqual(
+        genericAuto.pathKind,
+        .offline,
+        "通用 tun 不应在自动模式中冒充 VPN"
+    )
+    let genericManual = NetworkDetector.detect(
+        interfaces: [genericTun],
+        routes: genericTunRoutes,
+        settings: DetectionSettings(mode: .manual, manualInterface: "tun0")
+    )
+    try expectEqual(
+        genericManual.pathKind,
+        .vpn,
+        "通用 tun 应允许手动选择"
+    )
+
+    let physicalCandidates = NetworkDetector.physicalInterfaceCandidates(
+        interfaces: [
+            interface("en0", address: "10.0.0.2"),
+            interface("en1", address: "192.168.1.2")
+        ],
+        routes: RoutingTable(
+            primaryDefaultInterface: "en0",
+            defaultInterfaces: ["en0", "en1"],
+            interfaceRouteCounts: ["en0": 4, "en1": 2]
+        )
+    )
+    try expectEqual(
+        physicalCandidates.map(\.name),
+        ["en0", "en1"],
+        "多物理链路应全部作为候选"
+    )
 
     let inactiveLink = PhysicalLinkParser.parse(
         """
@@ -156,6 +221,15 @@ do {
         62,
         "32 位计数器回绕"
     )
+    try expectEqual(
+        CounterMath.delta(
+            current: 0,
+            previous: 1_000_000_000,
+            counterWidth: 0
+        ),
+        0,
+        "64 位计数器下降应按接口重置处理"
+    )
 
     let idleVPN = NetworkSample(
         timestamp: Date(),
@@ -170,7 +244,7 @@ do {
     )
     try expect(
         !idleVPN.hasVPNTraffic(threshold: 0),
-        "VPN 空闲时菜单灯应保持绿色状态"
+        "VPN 空闲时不应启动脉冲"
     )
 
     let tinyVPN = NetworkSample(
@@ -186,7 +260,7 @@ do {
     )
     try expect(
         tinyVPN.hasVPNTraffic(threshold: 0),
-        "VPN 任意正向吞吐都应切换紫色"
+        "VPN 任意正向吞吐都应启动脉冲"
     )
 
     let busyVPN = NetworkSample(
@@ -202,7 +276,7 @@ do {
     )
     try expect(
         busyVPN.hasVPNTraffic(threshold: 0),
-        "VPN 有吞吐时应切换紫色"
+        "VPN 有吞吐时应保持脉冲"
     )
 
     let unreachableInternet = busyVPN.confirmingPublicInternet(.unreachable)
@@ -216,6 +290,11 @@ do {
         0,
         "公网不可达时吞吐应清零"
     )
+    try expectEqual(
+        unreachableInternet.publicInternetState,
+        .unreachable,
+        "离线样本应保留公网不可达状态"
+    )
 
     let reachableInternet = busyVPN.confirmingPublicInternet(.reachable)
     try expectEqual(
@@ -225,11 +304,45 @@ do {
     )
     try expect(
         reachableInternet.hasVPNTraffic(threshold: 0),
-        "公网可达且 VPN 有吞吐时才允许紫灯"
+        "公网可达且 VPN 有吞吐时才允许脉冲"
+    )
+    try expectEqual(
+        reachableInternet.publicInternetState,
+        .reachable,
+        "在线样本应保留公网可达状态"
+    )
+    let staleReachableOffline = offlineSample(pathKind: .offline)
+        .confirmingPublicInternet(.reachable)
+    try expectEqual(
+        staleReachableOffline.publicInternetState,
+        .checking,
+        "物理离线时旧的成功探测不应继续显示公网可达"
     )
     try expect(
         !busyVPN.suppressingTraffic().hasVPNTraffic(threshold: 0),
         "公网探测自身流量不应触发紫灯"
+    )
+    try expect(
+        PublicInternetResponseValidator.isSuccess(
+            statusCode: 200,
+            data: Data("<HTML><TITLE>Success</TITLE></HTML>".utf8)
+        ),
+        "标准 Apple 成功页面应通过"
+    )
+    try expect(
+        !PublicInternetResponseValidator.isSuccess(
+            statusCode: 200,
+            data: Data("Request Unsuccessful".utf8)
+        ),
+        "Unsuccessful 不应被误判为成功"
+    )
+    try expect(
+        PublicInternetResponseValidator.isSuccess(
+            statusCode: 200,
+            data: Data("fl=123\ncolo=HKG\n".utf8),
+            responseKind: .cloudflareTrace
+        ),
+        "Cloudflare 回退探测应识别 colo 响应"
     )
 
     if CommandLine.arguments.contains("--live") {
@@ -252,6 +365,15 @@ do {
                     + "type=\(physicalLink.interfaceType ?? "unknown")"
             )
         }
+        let counters = InterfaceCounter64Reader.read()
+        try expect(!counters.isEmpty, "应读取到 64 位接口计数器")
+        if let activeInterface = live.activeInterface,
+           let counters = counters[activeInterface] {
+            print(
+                "64-bit counters: \(activeInterface) "
+                    + "↓\(counters.receivedBytes) ↑\(counters.sentBytes)"
+            )
+        }
     }
 
     if CommandLine.arguments.contains("--live-public") {
@@ -270,4 +392,18 @@ do {
 } catch {
     fputs("VBeep core check failed: \(error)\n", stderr)
     exit(1)
+}
+
+func offlineSample(pathKind: NetworkPathKind) -> NetworkSample {
+    NetworkSample(
+        timestamp: Date(),
+        pathKind: pathKind,
+        activeInterface: nil,
+        physicalInterface: nil,
+        reason: "test",
+        downloadBytesPerSecond: 0,
+        uploadBytesPerSecond: 0,
+        interfaces: [],
+        defaultInterfaces: []
+    )
 }

@@ -7,14 +7,13 @@ enum MenuBarLampRenderer {
 
     static func image(
         for sample: NetworkSample,
-        phase: TimeInterval
+        normalizedPhase: Double
     ) -> NSImage {
         let normalizedTraffic = trafficLevel(sample.totalBytesPerSecond)
-        let pulse = pulseValue(
-            phase: phase,
-            bytesPerSecond: sample.totalBytesPerSecond
-        )
         let hasVPNTraffic = sample.hasVPNTraffic(threshold: trafficThreshold)
+        let pulse = hasVPNTraffic
+            ? pulseValue(normalizedPhase: normalizedPhase)
+            : 0
         let trafficAmplitude = hasVPNTraffic ? max(normalizedTraffic, 0.18) : 0
         let pulseAmplitude = pulse * trafficAmplitude
 
@@ -41,14 +40,22 @@ enum MenuBarLampRenderer {
         return image
     }
 
-    static func pulseValue(phase: TimeInterval, bytesPerSecond: Double) -> Double {
-        guard bytesPerSecond > trafficThreshold else {
-            return 0
-        }
-
+    static func normalizedPulsePhase(
+        elapsed: TimeInterval,
+        bytesPerSecond: Double
+    ) -> Double {
         let normalized = trafficLevel(bytesPerSecond)
-        let pulsesPerSecond = 0.92 + normalized * 2.75
-        return 0.5 + 0.5 * sin(phase * pulsesPerSecond * 2 * .pi)
+        let pulsesPerSecond = 0.75 + normalized * 1.65
+        let phase = elapsed * pulsesPerSecond
+        return phase - floor(phase)
+    }
+
+    static func pulseValue(normalizedPhase: Double) -> Double {
+        0.5 + 0.5 * sin(normalizedPhase * 2 * .pi)
+    }
+
+    static func speedBand(for bytesPerSecond: Double) -> Int {
+        min(Int(trafficLevel(bytesPerSecond) * 4), 3)
     }
 
     private static let green = NSColor(
@@ -141,5 +148,72 @@ enum MenuBarLampRenderer {
 
         let ceiling = 12_000_000.0
         return min(log1p(max(bytesPerSecond, 0)) / log1p(ceiling), 1)
+    }
+}
+
+final class MenuBarFrameStore {
+    private static let phaseCount = 24
+    private var cache: [FrameKey: NSImage] = [:]
+
+    func image(
+        for sample: NetworkSample,
+        elapsed: TimeInterval
+    ) -> NSImage {
+        let hasVPNTraffic = sample.hasVPNTraffic(
+            threshold: MenuBarLampRenderer.trafficThreshold
+        )
+
+        guard sample.pathKind == .vpn, hasVPNTraffic else {
+            let key = FrameKey(
+                pathKind: sample.pathKind.rawValue,
+                hasVPNTraffic: false,
+                speedBand: 0,
+                phaseIndex: 0
+            )
+            if let cached = cache[key] {
+                return cached
+            }
+            let image = MenuBarLampRenderer.image(
+                for: sample,
+                normalizedPhase: 0
+            )
+            cache[key] = image
+            return image
+        }
+
+        let phase = MenuBarLampRenderer.normalizedPulsePhase(
+            elapsed: elapsed,
+            bytesPerSecond: sample.totalBytesPerSecond
+        )
+        let phaseIndex = min(
+            Int(phase * Double(Self.phaseCount)),
+            Self.phaseCount - 1
+        )
+        let key = FrameKey(
+            pathKind: sample.pathKind.rawValue,
+            hasVPNTraffic: true,
+            speedBand: MenuBarLampRenderer.speedBand(
+                for: sample.totalBytesPerSecond
+            ),
+            phaseIndex: phaseIndex
+        )
+
+        if let cached = cache[key] {
+            return cached
+        }
+
+        let image = MenuBarLampRenderer.image(
+            for: sample,
+            normalizedPhase: Double(phaseIndex) / Double(Self.phaseCount)
+        )
+        cache[key] = image
+        return image
+    }
+
+    private struct FrameKey: Hashable {
+        let pathKind: String
+        let hasVPNTraffic: Bool
+        let speedBand: Int
+        let phaseIndex: Int
     }
 }

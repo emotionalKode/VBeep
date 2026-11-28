@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import VBeepCore
 
@@ -66,6 +67,10 @@ struct PreferencesView: View {
                     )
                     .labelsHidden()
                     .toggleStyle(.switch)
+                    .accessibilityLabel("登录时自动启动")
+                    .accessibilityValue(
+                        launchAtLogin.isEnabled ? "已启用" : "未启用"
+                    )
                 }
 
                 Text("建议先将 VBeep.app 移入“应用程序”后再启用。")
@@ -116,6 +121,16 @@ struct PreferencesView: View {
         }
         .onChange(of: manualInterface) { _ in
             monitor.forceRefresh()
+        }
+        .onAppear {
+            launchAtLogin.refreshStatus()
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: NSApplication.didBecomeActiveNotification
+            )
+        ) { _ in
+            launchAtLogin.refreshStatus()
         }
     }
 
