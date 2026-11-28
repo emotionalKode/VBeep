@@ -132,7 +132,7 @@ final class NetworkMonitor: ObservableObject {
                 download: nextSample.downloadBytesPerSecond,
                 upload: nextSample.uploadBytesPerSecond,
                 vpn: nextSample.vpnBytesPerSecond,
-                nonVPN: nextSample.estimatedNonVPNBytesPerSecond
+                nonVPN: nextSample.nonVPNBytesPerSecond
             )
         )
 

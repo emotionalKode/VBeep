@@ -408,6 +408,22 @@ do {
         500,
         "非 VPN 估算应使用物理吞吐减 VPN 吞吐"
     )
+
+    let nettopCSV = """
+    time,,interface,state,bytes_in,bytes_out
+    12:00:00.000000,ExampleApp.123,,,0,0
+    12:00:00.000001,tcp4 10.0.0.2:50000<->8.8.8.8:443,en1,Established,700,500
+    12:00:00.000002,tcp4 198.18.0.2:50001<->1.1.1.1:443,utun4,Established,9000,9000
+    12:00:00.000003,MacPacketTunnel.456,,,0,0
+    12:00:00.000004,tcp4 192.168.1.2:50002<->104.18.1.1:443,en1,Established,6000,4000
+    """
+    let nettopCounters = NettopAttributionParser.parse(nettopCSV)
+    try expectEqual(nettopCounters.count, 1, "仅应统计非 VPN 进程连接")
+    try expectEqual(
+        nettopCounters.values.reduce(0, +),
+        1_200,
+        "非 VPN 连接累计字节"
+    )
     try expect(
         PublicInternetResponseValidator.isSuccess(
             statusCode: 200,
@@ -453,6 +469,12 @@ do {
                     + "router-arp=\(String(describing: physicalLink.routerARPVerified)) "
                     + "type=\(physicalLink.interfaceType ?? "unknown")"
             )
+        }
+        let attributedReader = NettopTrafficReader()
+        _ = attributedReader.bytesPerSecond(at: Date())
+        Thread.sleep(forTimeInterval: 1)
+        if let attributed = attributedReader.bytesPerSecond(at: Date()) {
+            print("Attributed non-VPN: \(Int(attributed)) B/s")
         }
         let counters = InterfaceCounter64Reader.read()
         try expect(!counters.isEmpty, "应读取到 64 位接口计数器")

@@ -101,7 +101,7 @@ struct DashboardView: View {
             )
             chartLegendItem(
                 color: .green,
-                text: L10n.text("非 VPN（估算）", "Non-VPN estimate")
+                text: L10n.text("非 VPN", "Non-VPN")
             )
         }
         .font(.system(size: 10, weight: .medium))

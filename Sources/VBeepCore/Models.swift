@@ -154,6 +154,7 @@ public struct NetworkSample: Sendable {
     public let publicInternetState: PublicInternetState
     public let physicalBytesPerSecond: Double
     public let vpnBytesPerSecond: Double
+    public let nonVPNBytesPerSecond: Double
 
     public init(
         timestamp: Date,
@@ -168,7 +169,8 @@ public struct NetworkSample: Sendable {
         vpnRouteScope: VPNRouteScope? = nil,
         publicInternetState: PublicInternetState = .checking,
         physicalBytesPerSecond: Double = 0,
-        vpnBytesPerSecond: Double? = nil
+        vpnBytesPerSecond: Double? = nil,
+        nonVPNBytesPerSecond: Double? = nil
     ) {
         self.timestamp = timestamp
         self.pathKind = pathKind
@@ -184,6 +186,11 @@ public struct NetworkSample: Sendable {
         self.physicalBytesPerSecond = physicalBytesPerSecond
         self.vpnBytesPerSecond = vpnBytesPerSecond
             ?? (pathKind == .vpn ? downloadBytesPerSecond + uploadBytesPerSecond : 0)
+        self.nonVPNBytesPerSecond = nonVPNBytesPerSecond
+            ?? max(
+                physicalBytesPerSecond - self.vpnBytesPerSecond,
+                0
+            )
     }
 
     public var totalBytesPerSecond: Double {
@@ -231,7 +238,8 @@ public struct NetworkSample: Sendable {
             vpnRouteScope: vpnRouteScope,
             publicInternetState: state,
             physicalBytesPerSecond: 0,
-            vpnBytesPerSecond: 0
+            vpnBytesPerSecond: 0,
+            nonVPNBytesPerSecond: 0
         )
     }
 
@@ -249,7 +257,8 @@ public struct NetworkSample: Sendable {
             vpnRouteScope: vpnRouteScope,
             publicInternetState: publicInternetState,
             physicalBytesPerSecond: 0,
-            vpnBytesPerSecond: 0
+            vpnBytesPerSecond: 0,
+            nonVPNBytesPerSecond: 0
         )
     }
 
@@ -269,7 +278,8 @@ public struct NetworkSample: Sendable {
             vpnRouteScope: vpnRouteScope,
             publicInternetState: state,
             physicalBytesPerSecond: physicalBytesPerSecond,
-            vpnBytesPerSecond: vpnBytesPerSecond
+            vpnBytesPerSecond: vpnBytesPerSecond,
+            nonVPNBytesPerSecond: nonVPNBytesPerSecond
         )
     }
 

@@ -6,15 +6,21 @@ public final class NetworkSampler {
     private var physicalLinkCache: [String: (checkedAt: Date, reading: PhysicalLinkReading?)] = [:]
     private var previousDate: Date?
     private var previousCounters: [String: (received: UInt64, sent: UInt64)] = [:]
+    private let attributedTrafficReader = NettopTrafficReader()
+    private var attributedNonVPNSpeed: Double?
+    private var attributedTrafficRefreshDate = Date.distantPast
     private let routeRefreshInterval: TimeInterval
     private let physicalLinkRefreshInterval: TimeInterval
+    private let attributedTrafficRefreshInterval: TimeInterval
 
     public init(
         routeRefreshInterval: TimeInterval = 5,
-        physicalLinkRefreshInterval: TimeInterval = 3
+        physicalLinkRefreshInterval: TimeInterval = 3,
+        attributedTrafficRefreshInterval: TimeInterval = 3
     ) {
         self.routeRefreshInterval = routeRefreshInterval
         self.physicalLinkRefreshInterval = physicalLinkRefreshInterval
+        self.attributedTrafficRefreshInterval = attributedTrafficRefreshInterval
     }
 
     public func sample(
@@ -90,6 +96,17 @@ public final class NetworkSampler {
             displayedActiveRates = activeRates
         }
 
+        var nonVPNTotal: Double = 0
+        if detection.pathKind != .offline {
+            if date.timeIntervalSince(attributedTrafficRefreshDate)
+                >= attributedTrafficRefreshInterval {
+                attributedNonVPNSpeed = attributedTrafficReader.bytesPerSecond(at: date)
+                attributedTrafficRefreshDate = date
+            }
+            nonVPNTotal = attributedNonVPNSpeed
+                ?? max(physicalTotal - vpnTotal, 0)
+        }
+
         previousDate = date
         previousCounters = Dictionary(
             uniqueKeysWithValues: interfaces.map {
@@ -109,7 +126,8 @@ public final class NetworkSampler {
             defaultInterfaces: cachedRoutes.defaultInterfaces,
             vpnRouteScope: detection.vpnRouteScope,
             physicalBytesPerSecond: physicalTotal,
-            vpnBytesPerSecond: vpnTotal
+            vpnBytesPerSecond: vpnTotal,
+            nonVPNBytesPerSecond: nonVPNTotal
         )
     }
 
