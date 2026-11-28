@@ -1,0 +1,216 @@
+import Foundation
+
+public enum NetworkPathKind: String, CaseIterable, Sendable {
+    case offline
+    case direct
+    case vpn
+
+    public var displayName: String {
+        switch self {
+        case .offline:
+            return "离线"
+        case .direct:
+            return "直连"
+        case .vpn:
+            return "VPN"
+        }
+    }
+}
+
+public enum DetectionMode: String, CaseIterable, Sendable {
+    case automatic
+    case manual
+
+    public var displayName: String {
+        switch self {
+        case .automatic:
+            return "自动检测"
+        case .manual:
+            return "指定接口"
+        }
+    }
+}
+
+public struct DetectionSettings: Equatable, Sendable {
+    public var mode: DetectionMode
+    public var manualInterface: String?
+
+    public init(mode: DetectionMode = .automatic, manualInterface: String? = nil) {
+        self.mode = mode
+        self.manualInterface = manualInterface
+    }
+}
+
+public struct InterfaceReading: Identifiable, Equatable, Sendable {
+    public var id: String { name }
+
+    public let name: String
+    public let isUp: Bool
+    public let addresses: [String]
+    public let receivedBytes: UInt64
+    public let sentBytes: UInt64
+
+    public init(
+        name: String,
+        isUp: Bool,
+        addresses: [String],
+        receivedBytes: UInt64,
+        sentBytes: UInt64
+    ) {
+        self.name = name
+        self.isUp = isUp
+        self.addresses = addresses
+        self.receivedBytes = receivedBytes
+        self.sentBytes = sentBytes
+    }
+
+    public var isVPNLike: Bool {
+        ["utun", "ppp", "ipsec", "tun", "tap", "wg"].contains {
+            name.hasPrefix($0)
+        }
+    }
+
+    public var hasUsableAddress: Bool {
+        addresses.contains(where: Self.isUsableAddress)
+    }
+
+    public var addressSummary: String {
+        let usable = addresses.filter(Self.isUsableAddress)
+        return usable.isEmpty ? "无 IP" : usable.joined(separator: ", ")
+    }
+
+    public static func isUsableAddress(_ address: String) -> Bool {
+        let bareAddress = address
+            .split(separator: "%", maxSplits: 1)
+            .first
+            .map(String.init) ?? address
+        let lowercased = bareAddress.lowercased()
+
+        if lowercased == "::1" || lowercased == "::" {
+            return false
+        }
+        if lowercased.hasPrefix("fe80:") || lowercased.hasPrefix("169.254.") {
+            return false
+        }
+        if lowercased.hasPrefix("127.") || lowercased.hasPrefix("0.") {
+            return false
+        }
+        return true
+    }
+}
+
+public struct RoutingTable: Equatable, Sendable {
+    public var primaryDefaultInterface: String?
+    public var defaultInterfaces: [String]
+    public var interfaceRouteCounts: [String: Int]
+
+    public init(
+        primaryDefaultInterface: String? = nil,
+        defaultInterfaces: [String] = [],
+        interfaceRouteCounts: [String: Int] = [:]
+    ) {
+        self.primaryDefaultInterface = primaryDefaultInterface
+        self.defaultInterfaces = defaultInterfaces
+        self.interfaceRouteCounts = interfaceRouteCounts
+    }
+
+    public var isEmpty: Bool {
+        defaultInterfaces.isEmpty && interfaceRouteCounts.isEmpty
+    }
+
+    public func routeCount(for interfaceName: String) -> Int {
+        interfaceRouteCounts[interfaceName, default: 0]
+    }
+}
+
+public struct NetworkSample: Sendable {
+    public let timestamp: Date
+    public let pathKind: NetworkPathKind
+    public let activeInterface: String?
+    public let physicalInterface: String?
+    public let reason: String
+    public let downloadBytesPerSecond: Double
+    public let uploadBytesPerSecond: Double
+    public let interfaces: [InterfaceReading]
+    public let defaultInterfaces: [String]
+
+    public init(
+        timestamp: Date,
+        pathKind: NetworkPathKind,
+        activeInterface: String?,
+        physicalInterface: String?,
+        reason: String,
+        downloadBytesPerSecond: Double,
+        uploadBytesPerSecond: Double,
+        interfaces: [InterfaceReading],
+        defaultInterfaces: [String]
+    ) {
+        self.timestamp = timestamp
+        self.pathKind = pathKind
+        self.activeInterface = activeInterface
+        self.physicalInterface = physicalInterface
+        self.reason = reason
+        self.downloadBytesPerSecond = downloadBytesPerSecond
+        self.uploadBytesPerSecond = uploadBytesPerSecond
+        self.interfaces = interfaces
+        self.defaultInterfaces = defaultInterfaces
+    }
+
+    public var totalBytesPerSecond: Double {
+        downloadBytesPerSecond + uploadBytesPerSecond
+    }
+
+    public func hasVPNTraffic(threshold: Double) -> Bool {
+        pathKind == .vpn && totalBytesPerSecond > threshold
+    }
+
+    public func confirmingPublicInternet(
+        _ state: PublicInternetState
+    ) -> NetworkSample {
+        guard state != .reachable else {
+            return self
+        }
+
+        let reason = state == .checking
+            ? "正在确认公网可达性"
+            : "公网不可达（本地链路仍连接）"
+
+        return NetworkSample(
+            timestamp: timestamp,
+            pathKind: .offline,
+            activeInterface: nil,
+            physicalInterface: physicalInterface,
+            reason: reason,
+            downloadBytesPerSecond: 0,
+            uploadBytesPerSecond: 0,
+            interfaces: interfaces,
+            defaultInterfaces: defaultInterfaces
+        )
+    }
+
+    public func suppressingTraffic() -> NetworkSample {
+        NetworkSample(
+            timestamp: timestamp,
+            pathKind: pathKind,
+            activeInterface: activeInterface,
+            physicalInterface: physicalInterface,
+            reason: reason,
+            downloadBytesPerSecond: 0,
+            uploadBytesPerSecond: 0,
+            interfaces: interfaces,
+            defaultInterfaces: defaultInterfaces
+        )
+    }
+
+    public static let empty = NetworkSample(
+        timestamp: .distantPast,
+        pathKind: .offline,
+        activeInterface: nil,
+        physicalInterface: nil,
+        reason: "正在检测网络",
+        downloadBytesPerSecond: 0,
+        uploadBytesPerSecond: 0,
+        interfaces: [],
+        defaultInterfaces: []
+    )
+}

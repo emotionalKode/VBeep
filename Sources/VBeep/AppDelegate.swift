@@ -1,0 +1,170 @@
+import AppKit
+import Combine
+import SwiftUI
+import VBeepCore
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let monitor = NetworkMonitor()
+    private var statusItem: NSStatusItem?
+    private var popover: NSPopover?
+    private var preferencesWindow: NSWindow?
+    private var iconTimer: Timer?
+    private var iconPhaseStartedAt = Date()
+    private var cancellables = Set<AnyCancellable>()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        Preferences.registerDefaults()
+        NSApp.setActivationPolicy(.accessory)
+        configureStatusItem()
+        configurePopover()
+        observeNetwork()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        iconTimer?.invalidate()
+    }
+
+    private func configureStatusItem() {
+        let item = NSStatusBar.system.statusItem(withLength: 25)
+        guard let button = item.button else {
+            return
+        }
+
+        button.action = #selector(togglePopover)
+        button.target = self
+        button.imagePosition = .imageOnly
+        button.imageScaling = .scaleProportionallyDown
+        button.setAccessibilityLabel("VBeep 网络状态")
+        statusItem = item
+        updateStatusIcon()
+    }
+
+    private func configurePopover() {
+        let rootView = DashboardView(
+            monitor: monitor,
+            openSettings: { [weak self] in
+                self?.popover?.performClose(nil)
+                self?.openPreferences()
+            },
+            quit: {
+                NSApp.terminate(nil)
+            }
+        )
+        let popover = NSPopover()
+        popover.behavior = .transient
+        popover.animates = true
+        popover.contentViewController = NSHostingController(rootView: rootView)
+        self.popover = popover
+    }
+
+    private func observeNetwork() {
+        monitor.$sample
+            .receive(on: RunLoop.main)
+            .sink { [weak self] sample in
+                self?.sampleDidChange(sample)
+            }
+            .store(in: &cancellables)
+    }
+
+    private func sampleDidChange(_ sample: NetworkSample) {
+        updateStatusIcon(force: true)
+        updatePulseTimer(for: sample)
+        statusItem?.button?.toolTip = tooltip(for: sample)
+    }
+
+    private func updatePulseTimer(for sample: NetworkSample) {
+        let shouldAnimate = sample.hasVPNTraffic(
+            threshold: MenuBarLampRenderer.trafficThreshold
+        )
+
+        if shouldAnimate, iconTimer == nil {
+            iconPhaseStartedAt = Date()
+            let timer = Timer(
+                timeInterval: 1.0 / 30.0,
+                target: self,
+                selector: #selector(animationTick),
+                userInfo: nil,
+                repeats: true
+            )
+            RunLoop.main.add(timer, forMode: .common)
+            iconTimer = timer
+        } else if !shouldAnimate {
+            iconTimer?.invalidate()
+            iconTimer = nil
+        }
+    }
+
+    @objc private func animationTick() {
+        updateStatusIcon()
+    }
+
+    private func updateStatusIcon(force: Bool = false) {
+        guard let button = statusItem?.button else {
+            return
+        }
+
+        let sample = monitor.sample
+        let shouldAnimate = sample.hasVPNTraffic(
+            threshold: MenuBarLampRenderer.trafficThreshold
+        )
+        guard force || shouldAnimate else {
+            return
+        }
+
+        let phase = Date().timeIntervalSince(iconPhaseStartedAt)
+        button.image = MenuBarLampRenderer.image(for: sample, phase: phase)
+        button.toolTip = tooltip(for: sample)
+    }
+
+    private func tooltip(for sample: NetworkSample) -> String {
+        let interface = sample.activeInterface ?? "无接口"
+        let status: String
+        if sample.pathKind == .vpn {
+            status = sample.hasVPNTraffic(threshold: MenuBarLampRenderer.trafficThreshold)
+                ? "VPN · 传输中"
+                : "VPN · 空闲"
+        } else {
+            status = sample.pathKind.displayName
+        }
+        return "\(status) · \(interface)\n↓ \(Formatting.rate(sample.downloadBytesPerSecond))  ↑ \(Formatting.rate(sample.uploadBytesPerSecond))"
+    }
+
+    @objc private func togglePopover() {
+        guard let button = statusItem?.button, let popover else {
+            return
+        }
+
+        if popover.isShown {
+            popover.performClose(nil)
+            return
+        }
+
+        monitor.forceRefresh()
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func openPreferences() {
+        if let preferencesWindow {
+            preferencesWindow.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+
+        let view = PreferencesView(monitor: monitor)
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 450, height: 300),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "VBeep 设置"
+        window.contentViewController = NSHostingController(rootView: view)
+        window.isReleasedWhenClosed = false
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        preferencesWindow = window
+        NSApp.activate(ignoringOtherApps: true)
+    }
+}

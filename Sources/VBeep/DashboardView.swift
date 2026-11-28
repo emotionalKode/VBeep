@@ -1,0 +1,282 @@
+import SwiftUI
+import VBeepCore
+
+struct DashboardView: View {
+    @ObservedObject var monitor: NetworkMonitor
+    let openSettings: () -> Void
+    let quit: () -> Void
+
+    private var sample: NetworkSample { monitor.sample }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            header
+            speedCards
+            ThroughputChart(samples: monitor.history)
+            connectionDetails
+            Divider()
+            footer
+        }
+        .padding(18)
+        .frame(width: 340)
+        .background(.ultraThinMaterial)
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            ZStack {
+                Circle()
+                    .fill(.primary.opacity(0.06))
+                    .frame(width: 34, height: 34)
+
+                if sample.pathKind == .vpn {
+                    Circle()
+                        .stroke(
+                            Color(red: 0.76, green: 0.36, blue: 0.98),
+                            lineWidth: 5
+                        )
+                        .frame(width: 24, height: 24)
+                        .shadow(
+                            color: Color(red: 0.76, green: 0.36, blue: 0.98)
+                                .opacity(hasVPNTraffic ? 0.8 : 0.25),
+                            radius: hasVPNTraffic ? 5 : 2
+                        )
+                    Circle()
+                        .fill(.green)
+                        .frame(width: 12, height: 12)
+                } else {
+                    Circle()
+                        .fill(accentColor)
+                        .frame(width: 12, height: 12)
+                        .shadow(color: accentColor.opacity(0.7), radius: 4)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("VBeep")
+                    .font(.system(size: 16, weight: .semibold, design: .rounded))
+                Text(statusLabel)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(accentColor)
+            }
+
+            Spacer()
+
+            Text(sample.activeInterface ?? "—")
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(.primary.opacity(0.07), in: Capsule())
+        }
+    }
+
+    private var speedCards: some View {
+        HStack(spacing: 10) {
+            SpeedCard(
+                symbol: "arrow.down",
+                label: "下载",
+                value: Formatting.rate(sample.downloadBytesPerSecond),
+                color: sample.pathKind == .vpn ? accentColor : .green
+            )
+            SpeedCard(
+                symbol: "arrow.up",
+                label: "上传",
+                value: Formatting.rate(sample.uploadBytesPerSecond),
+                color: .orange
+            )
+        }
+    }
+
+    private var connectionDetails: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Label {
+                Text(sample.reason)
+                    .lineLimit(2)
+            } icon: {
+                Image(systemName: "point.3.connected.trianglepath.dotted")
+            }
+
+            if let physicalInterface = sample.physicalInterface,
+               let vpnInterface = sample.pathKind == .vpn ? sample.activeInterface : nil {
+                Label(
+                    "VPN \(vpnInterface) · 物理链路 \(physicalInterface)",
+                    systemImage: "lock.shield"
+                )
+            } else if !sample.defaultInterfaces.isEmpty {
+                Label(
+                    "默认路由：\(sample.defaultInterfaces.joined(separator: ", "))",
+                    systemImage: "arrow.triangle.branch"
+                )
+            }
+
+            Label(publicInternetLabel, systemImage: "globe")
+        }
+        .font(.system(size: 11))
+        .foregroundStyle(.secondary)
+    }
+
+    private var footer: some View {
+        VStack(spacing: 9) {
+            HStack {
+                Button(action: openSettings) {
+                    Label("设置", systemImage: "gearshape")
+                }
+                .buttonStyle(.plain)
+
+                Spacer()
+
+                Button("退出 VBeep", action: quit)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+            }
+
+            HStack(spacing: 4) {
+                Image(systemName: "signature")
+                Text("by \(AppMetadata.authorName)")
+            }
+            .font(.system(size: 10, weight: .medium, design: .rounded))
+            .foregroundStyle(.tertiary)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .font(.system(size: 12))
+    }
+
+    private var accentColor: Color {
+        switch sample.pathKind {
+        case .offline:
+            return .gray
+        case .direct:
+            return .green
+        case .vpn:
+            return Color(red: 0.76, green: 0.36, blue: 0.98)
+        }
+    }
+
+    private var hasVPNTraffic: Bool {
+        sample.hasVPNTraffic(threshold: MenuBarLampRenderer.trafficThreshold)
+    }
+
+    private var statusLabel: String {
+        guard sample.pathKind == .vpn else {
+            return sample.pathKind.displayName
+        }
+        return hasVPNTraffic ? "VPN · 传输中" : "VPN · 空闲"
+    }
+
+    private var publicInternetLabel: String {
+        switch monitor.publicInternetState {
+        case .checking:
+            return "正在确认公网可达性"
+        case .reachable:
+            return "公网可达"
+        case .unreachable:
+            return "公网不可达"
+        }
+    }
+}
+
+private struct SpeedCard: View {
+    let symbol: String
+    let label: String
+    let value: String
+    let color: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 4) {
+                Image(systemName: symbol)
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(color)
+                Text(label)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.secondary)
+            }
+
+            Text(value)
+                .font(.system(size: 17, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(11)
+        .background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 11))
+    }
+}
+
+private struct ThroughputChart: View {
+    let samples: [ThroughputPoint]
+
+    var body: some View {
+        Canvas { context, size in
+            guard samples.count > 1 else {
+                return
+            }
+
+            let maxValue = max(
+                samples.map { max($0.download, $0.upload) }.max() ?? 1,
+                1
+            )
+            let inset: CGFloat = 2
+            let chartSize = CGSize(
+                width: max(size.width - inset * 2, 1),
+                height: max(size.height - inset * 2, 1)
+            )
+
+            drawSeries(
+                samples: samples,
+                value: \.download,
+                color: Color(red: 0.76, green: 0.36, blue: 0.98),
+                maxValue: maxValue,
+                inset: inset,
+                size: chartSize,
+                context: &context
+            )
+            drawSeries(
+                samples: samples,
+                value: \.upload,
+                color: .orange,
+                maxValue: maxValue,
+                inset: inset,
+                size: chartSize,
+                context: &context
+            )
+        }
+        .frame(height: 48)
+        .padding(.horizontal, 2)
+        .background {
+            RoundedRectangle(cornerRadius: 10)
+                .fill(.primary.opacity(0.035))
+        }
+        .overlay {
+            if samples.count <= 1 {
+                Text("正在采集吞吐…")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.tertiary)
+            }
+        }
+    }
+
+    private func drawSeries(
+        samples: [ThroughputPoint],
+        value: KeyPath<ThroughputPoint, Double>,
+        color: Color,
+        maxValue: Double,
+        inset: CGFloat,
+        size: CGSize,
+        context: inout GraphicsContext
+    ) {
+        var path = Path()
+        for (index, sample) in samples.enumerated() {
+            let x = inset + CGFloat(index) / CGFloat(max(samples.count - 1, 1)) * size.width
+            let normalized = min(sample[keyPath: value] / maxValue, 1)
+            let y = inset + size.height - CGFloat(normalized) * size.height
+
+            if index == 0 {
+                path.move(to: CGPoint(x: x, y: y))
+            } else {
+                path.addLine(to: CGPoint(x: x, y: y))
+            }
+        }
+        context.stroke(path, with: .color(color.opacity(0.82)), lineWidth: 1.4)
+    }
+}

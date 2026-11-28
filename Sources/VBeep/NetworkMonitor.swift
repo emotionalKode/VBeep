@@ -1,0 +1,130 @@
+import Combine
+import Foundation
+import VBeepCore
+
+struct ThroughputPoint: Identifiable {
+    let id = UUID()
+    let date: Date
+    let download: Double
+    let upload: Double
+}
+
+final class NetworkMonitor: ObservableObject {
+    @Published private(set) var sample = NetworkSample.empty
+    @Published private(set) var history: [ThroughputPoint] = []
+    @Published private(set) var publicInternetState = PublicInternetState.checking
+
+    private let sampler = NetworkSampler()
+    private let publicInternetProbe = PublicInternetProbe()
+    private let queue = DispatchQueue(label: "com.vbeep.network-monitor", qos: .utility)
+    private var timer: DispatchSourceTimer?
+    private var sampledPublicInternetState = PublicInternetState.checking
+    private var publicProbeRunning = false
+    private var nextPublicProbeDate = Date.distantPast
+    private var probeStartedWhileIdle = false
+    private var suppressProbeTrafficUntil = Date.distantPast
+
+    init() {
+        start()
+    }
+
+    deinit {
+        timer?.cancel()
+    }
+
+    func start() {
+        guard timer == nil else {
+            return
+        }
+
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(
+            deadline: .now(),
+            repeating: .milliseconds(500),
+            leeway: .milliseconds(80)
+        )
+        timer.setEventHandler { [weak self] in
+            self?.collectSample()
+        }
+        self.timer = timer
+        timer.resume()
+    }
+
+    func forceRefresh() {
+        queue.async { [weak self] in
+            self?.collectSample()
+        }
+    }
+
+    private func collectSample() {
+        let now = Date()
+        let rawSample = sampler.sample(settings: Preferences.current(), at: now)
+        startPublicProbeIfNeeded(using: rawSample, at: now)
+
+        var nextSample = rawSample.confirmingPublicInternet(sampledPublicInternetState)
+        if now < suppressProbeTrafficUntil,
+           nextSample.hasVPNTraffic(threshold: 0) {
+            nextSample = nextSample.suppressingTraffic()
+        }
+
+        DispatchQueue.main.async { [weak self] in
+            self?.apply(nextSample)
+        }
+    }
+
+    private func startPublicProbeIfNeeded(
+        using sample: NetworkSample,
+        at date: Date
+    ) {
+        guard !publicProbeRunning, date >= nextPublicProbeDate else {
+            return
+        }
+
+        publicProbeRunning = true
+        probeStartedWhileIdle = !sample.hasVPNTraffic(threshold: 0)
+        if probeStartedWhileIdle {
+            suppressProbeTrafficUntil = date.addingTimeInterval(5)
+        }
+        nextPublicProbeDate = date.addingTimeInterval(30)
+
+        publicInternetProbe.check { [weak self] state in
+            guard let self else {
+                return
+            }
+
+            self.queue.async {
+                let completedAt = Date()
+                self.sampledPublicInternetState = state
+                self.publicProbeRunning = false
+                self.nextPublicProbeDate = completedAt.addingTimeInterval(
+                    state == .reachable ? 5 : 2
+                )
+                if self.probeStartedWhileIdle {
+                    self.suppressProbeTrafficUntil = completedAt.addingTimeInterval(0.8)
+                }
+                DispatchQueue.main.async {
+                    self.publicInternetState = state
+                }
+                self.collectSample()
+            }
+        }
+    }
+
+    private func apply(_ nextSample: NetworkSample) {
+        sample = nextSample
+        history.append(
+            ThroughputPoint(
+                date: nextSample.timestamp,
+                download: nextSample.downloadBytesPerSecond,
+                upload: nextSample.uploadBytesPerSecond
+            )
+        )
+
+        // Keep one minute of samples at the normal 0.5-second cadence.
+        if history.count > 120 {
+            history.removeFirst(history.count - 120)
+        }
+    }
+}
+
+extension NetworkMonitor: @unchecked Sendable {}

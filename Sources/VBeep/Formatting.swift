@@ -1,0 +1,20 @@
+import Foundation
+
+enum Formatting {
+    static func rate(_ bytesPerSecond: Double) -> String {
+        let value = max(bytesPerSecond, 0)
+        let units = ["B/s", "KB/s", "MB/s", "GB/s"]
+        var amount = value
+        var unitIndex = 0
+
+        while amount >= 1_000, unitIndex < units.count - 1 {
+            amount /= 1_000
+            unitIndex += 1
+        }
+
+        if unitIndex == 0 {
+            return "\(Int(amount.rounded())) \(units[unitIndex])"
+        }
+        return String(format: "%.1f %@", amount, units[unitIndex])
+    }
+}

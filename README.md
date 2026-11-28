@@ -1,0 +1,90 @@
+# VBeep
+
+VBeep 是一个原生 macOS 菜单栏网络状态灯：
+
+- 直连：纯绿色圆灯
+- 公网可达且 VPN 已连接：一半直径的绿色内芯，加紫色外圈
+- VPN 有吞吐：紫色外圈随速度脉冲；速度越高，脉冲越强、越快
+- VPN 空闲：绿色内芯与紫色外圈保持静止
+- 公网不可达或物理链路断开：灰色
+
+点击菜单栏图标可以查看实时下载/上传速度、最近一分钟吞吐曲线、当前接口、默认路由、VPN 检测原因和公网可达状态。
+
+## 特性
+
+- 直接读取网卡收发计数，不抓包，不需要管理员权限
+- 同时解析 IPv4/IPv6 路由表
+- 自动识别全隧道 VPN 和带有效地址/路由的分隧道 VPN
+- 支持 `utun`、`ppp`、`ipsec`、`tun`、`tap`、`wg`
+- 自动忽略只有链路本地地址的 macOS 常驻 `utun`
+- 物理 Wi‑Fi/Ethernet 链路失效时优先显示离线，不把残留 VPN 隧道算作在线
+- 使用 Apple HTTPS 校验地址确认公网实际可达，欠费、运营商中断或强制门户会显示离线
+- 可在设置中手动指定 VPN 接口
+- 公网探测无遥测，无第三方依赖
+
+## 环境要求
+
+### 运行现有安装包
+
+| 项目 | 要求 |
+| --- | --- |
+| 操作系统 | macOS 13.0 或更高版本 |
+| 当前安装包架构 | Apple Silicon（arm64） |
+| Intel Mac | 当前安装包不兼容，需要从源码构建 |
+| 管理员权限 | 不需要 |
+| 网络扩展或系统扩展 | 不需要 |
+| 外部依赖 | 无 |
+
+应用会使用系统自带的 `/usr/sbin/netstat` 和 `/usr/sbin/ipconfig` 读取路由与物理链路状态，并通过以下 Apple HTTPS 地址确认公网可达：
+
+- `https://captive.apple.com/hotspot-detect.html`
+- `https://www.apple.com/library/test/success.html`
+
+如果网络环境禁止访问这些地址，VBeep 会将其判定为公网不可达。VPN 连接、Wi‑Fi 和运营商网络必须能够正常完成 HTTPS 校验。
+
+### 从源码构建
+
+| 项目 | 要求 |
+| --- | --- |
+| 构建系统 | macOS 13.0 或更高版本 |
+| Swift | Swift 5.9 或更高版本 |
+| 开发工具 | Xcode Command Line Tools |
+| 完整 Xcode | 非必需 |
+| 第三方构建依赖 | 无 |
+
+当前构建脚本会为执行构建的 Mac 生成原生架构应用：
+
+- 在 Apple Silicon Mac 上生成 `arm64`
+- 在 Intel Mac 上生成 `x86_64`
+- 当前脚本尚未直接生成 Universal 2 包
+
+```sh
+./scripts/build_app.sh
+open dist/VBeep.app
+```
+
+构建产物位于 `dist/VBeep.app`，可以拖入“应用程序”目录。应用使用临时签名，因此仅供本地使用，不用于分发。
+
+运行不依赖完整 Xcode 的核心检查：
+
+```sh
+swift run --disable-sandbox VBeepCoreChecks
+```
+
+## VPN 检测
+
+自动模式按以下顺序判断：
+
+1. 默认路由是否经过 VPN 类型接口
+2. 是否存在带有效 IP 地址和路由的 VPN 类型接口
+3. 否则使用物理默认接口作为直连路径
+
+如果同时有直连和分隧道流量，VBeep 会在公网可达且检测到 VPN 时显示绿紫组合灯，并优先展示 VPN 接口的吞吐。需要监控特定隧道时，打开“设置”切换到“指定接口”。
+
+VPN 应用的接口名不是固定值。`utun0`、`utun1` 等通常由 macOS 自身占用，因此 VBeep 不会仅凭接口存在就判定为 VPN。
+
+公网可达性每 5 秒确认一次，离线时每 2 秒重试。VPN 空闲时会屏蔽探测自身产生的少量流量，避免把公网测试误判为用户 VPN 吞吐。
+
+---
+
+VBeep by Bingxiang Huang
