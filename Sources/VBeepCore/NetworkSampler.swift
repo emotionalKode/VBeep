@@ -69,6 +69,23 @@ public final class NetworkSampler {
             interfaces.first(where: { $0.name == interfaceName })
         }
         let directRates = throughputRates(for: directInterface, at: date)
+        let activeTotal = activeRates.download + activeRates.upload
+        let directTotal = directRates.download + directRates.upload
+        let displayedActiveRates: (download: Double, upload: Double)
+        let vpnTotal: Double
+        if detection.pathKind == .vpn {
+            vpnTotal = detection.vpnRouteScope == .fullTunnel
+                ? max(activeTotal, directTotal)
+                : activeTotal
+            displayedActiveRates = detection.vpnRouteScope == .fullTunnel
+                && activeTotal == 0
+                && directTotal > 0
+                ? directRates
+                : activeRates
+        } else {
+            vpnTotal = 0
+            displayedActiveRates = activeRates
+        }
 
         previousDate = date
         previousCounters = Dictionary(
@@ -83,12 +100,13 @@ public final class NetworkSampler {
             activeInterface: detection.activeInterface,
             physicalInterface: detection.physicalInterface,
             reason: detection.reason,
-            downloadBytesPerSecond: activeRates.download,
-            uploadBytesPerSecond: activeRates.upload,
+            downloadBytesPerSecond: displayedActiveRates.download,
+            uploadBytesPerSecond: displayedActiveRates.upload,
             interfaces: interfaces,
             defaultInterfaces: cachedRoutes.defaultInterfaces,
             vpnRouteScope: detection.vpnRouteScope,
-            directBytesPerSecond: directRates.download + directRates.upload
+            directBytesPerSecond: directTotal,
+            vpnBytesPerSecond: vpnTotal
         )
     }
 

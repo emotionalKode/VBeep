@@ -93,7 +93,7 @@ struct DashboardView: View {
         HStack(spacing: 12) {
             chartLegendItem(
                 color: Color(red: 0.76, green: 0.36, blue: 0.98),
-                text: L10n.text("下载", "Download")
+                text: "VPN"
             )
             chartLegendItem(
                 color: .orange,
@@ -271,7 +271,7 @@ private struct ThroughputChart: View {
 
             let maxValue = max(
                 samples.map {
-                    max(max($0.download, $0.upload), $0.direct)
+                    max(max($0.vpn, $0.upload), $0.direct)
                 }.max() ?? 1,
                 1
             )
@@ -288,15 +288,17 @@ private struct ThroughputChart: View {
                 maxValue: maxValue,
                 inset: inset,
                 size: chartSize,
+                lineWidth: 2.6,
                 context: &context
             )
             drawSeries(
                 samples: samples,
-                value: \.download,
+                value: \.vpn,
                 color: Color(red: 0.76, green: 0.36, blue: 0.98),
                 maxValue: maxValue,
                 inset: inset,
                 size: chartSize,
+                lineWidth: 1.4,
                 context: &context
             )
             drawSeries(
@@ -306,6 +308,7 @@ private struct ThroughputChart: View {
                 maxValue: maxValue,
                 inset: inset,
                 size: chartSize,
+                lineWidth: 1.2,
                 context: &context
             )
         }
@@ -331,6 +334,7 @@ private struct ThroughputChart: View {
         maxValue: Double,
         inset: CGFloat,
         size: CGSize,
+        lineWidth: CGFloat,
         context: inout GraphicsContext
     ) {
         var path = Path()
@@ -345,6 +349,10 @@ private struct ThroughputChart: View {
                 path.addLine(to: CGPoint(x: x, y: y))
             }
         }
-        context.stroke(path, with: .color(color.opacity(0.82)), lineWidth: 1.4)
+        context.stroke(
+            path,
+            with: .color(color.opacity(0.82)),
+            lineWidth: lineWidth
+        )
     }
 }

@@ -153,6 +153,7 @@ public struct NetworkSample: Sendable {
     public let vpnRouteScope: VPNRouteScope?
     public let publicInternetState: PublicInternetState
     public let directBytesPerSecond: Double
+    public let vpnBytesPerSecond: Double
 
     public init(
         timestamp: Date,
@@ -166,7 +167,8 @@ public struct NetworkSample: Sendable {
         defaultInterfaces: [String],
         vpnRouteScope: VPNRouteScope? = nil,
         publicInternetState: PublicInternetState = .checking,
-        directBytesPerSecond: Double = 0
+        directBytesPerSecond: Double = 0,
+        vpnBytesPerSecond: Double? = nil
     ) {
         self.timestamp = timestamp
         self.pathKind = pathKind
@@ -180,6 +182,8 @@ public struct NetworkSample: Sendable {
         self.vpnRouteScope = vpnRouteScope
         self.publicInternetState = publicInternetState
         self.directBytesPerSecond = directBytesPerSecond
+        self.vpnBytesPerSecond = vpnBytesPerSecond
+            ?? (pathKind == .vpn ? downloadBytesPerSecond + uploadBytesPerSecond : 0)
     }
 
     public var totalBytesPerSecond: Double {
@@ -187,7 +191,7 @@ public struct NetworkSample: Sendable {
     }
 
     public func hasVPNTraffic(threshold: Double) -> Bool {
-        pathKind == .vpn && totalBytesPerSecond > threshold
+        pathKind == .vpn && vpnBytesPerSecond > threshold
     }
 
     public func confirmingPublicInternet(
@@ -222,7 +226,8 @@ public struct NetworkSample: Sendable {
             defaultInterfaces: defaultInterfaces,
             vpnRouteScope: vpnRouteScope,
             publicInternetState: state,
-            directBytesPerSecond: 0
+            directBytesPerSecond: 0,
+            vpnBytesPerSecond: 0
         )
     }
 
@@ -239,7 +244,8 @@ public struct NetworkSample: Sendable {
             defaultInterfaces: defaultInterfaces,
             vpnRouteScope: vpnRouteScope,
             publicInternetState: publicInternetState,
-            directBytesPerSecond: 0
+            directBytesPerSecond: 0,
+            vpnBytesPerSecond: 0
         )
     }
 
@@ -258,7 +264,8 @@ public struct NetworkSample: Sendable {
             defaultInterfaces: defaultInterfaces,
             vpnRouteScope: vpnRouteScope,
             publicInternetState: state,
-            directBytesPerSecond: directBytesPerSecond
+            directBytesPerSecond: directBytesPerSecond,
+            vpnBytesPerSecond: vpnBytesPerSecond
         )
     }
 

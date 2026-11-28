@@ -366,6 +366,24 @@ do {
         0,
         "屏蔽探测流量时直连曲线也应清零"
     )
+    let fullTunnelFallback = NetworkSample(
+        timestamp: Date(),
+        pathKind: .vpn,
+        activeInterface: "utun4",
+        physicalInterface: "en1",
+        reason: "test",
+        downloadBytesPerSecond: 0,
+        uploadBytesPerSecond: 0,
+        interfaces: [],
+        defaultInterfaces: ["utun4", "en1"],
+        vpnRouteScope: .fullTunnel,
+        directBytesPerSecond: 900,
+        vpnBytesPerSecond: 900
+    )
+    try expect(
+        fullTunnelFallback.hasVPNTraffic(threshold: 0),
+        "全隧道下 utun 计数为 0 时应使用物理链路吞吐"
+    )
     try expect(
         PublicInternetResponseValidator.isSuccess(
             statusCode: 200,
@@ -399,6 +417,7 @@ do {
                 + "\(live.activeInterface ?? "无接口") · "
                 + "↓ \(Int(live.downloadBytesPerSecond)) B/s "
                 + "↑ \(Int(live.uploadBytesPerSecond)) B/s "
+                + "VPN \(Int(live.vpnBytesPerSecond)) B/s "
                 + "direct \(Int(live.directBytesPerSecond)) B/s · "
                 + live.reason
         )
