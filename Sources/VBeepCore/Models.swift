@@ -152,7 +152,7 @@ public struct NetworkSample: Sendable {
     public let defaultInterfaces: [String]
     public let vpnRouteScope: VPNRouteScope?
     public let publicInternetState: PublicInternetState
-    public let directBytesPerSecond: Double
+    public let physicalBytesPerSecond: Double
     public let vpnBytesPerSecond: Double
 
     public init(
@@ -167,7 +167,7 @@ public struct NetworkSample: Sendable {
         defaultInterfaces: [String],
         vpnRouteScope: VPNRouteScope? = nil,
         publicInternetState: PublicInternetState = .checking,
-        directBytesPerSecond: Double = 0,
+        physicalBytesPerSecond: Double = 0,
         vpnBytesPerSecond: Double? = nil
     ) {
         self.timestamp = timestamp
@@ -181,7 +181,7 @@ public struct NetworkSample: Sendable {
         self.defaultInterfaces = defaultInterfaces
         self.vpnRouteScope = vpnRouteScope
         self.publicInternetState = publicInternetState
-        self.directBytesPerSecond = directBytesPerSecond
+        self.physicalBytesPerSecond = physicalBytesPerSecond
         self.vpnBytesPerSecond = vpnBytesPerSecond
             ?? (pathKind == .vpn ? downloadBytesPerSecond + uploadBytesPerSecond : 0)
     }
@@ -226,7 +226,7 @@ public struct NetworkSample: Sendable {
             defaultInterfaces: defaultInterfaces,
             vpnRouteScope: vpnRouteScope,
             publicInternetState: state,
-            directBytesPerSecond: 0,
+            physicalBytesPerSecond: 0,
             vpnBytesPerSecond: 0
         )
     }
@@ -244,7 +244,7 @@ public struct NetworkSample: Sendable {
             defaultInterfaces: defaultInterfaces,
             vpnRouteScope: vpnRouteScope,
             publicInternetState: publicInternetState,
-            directBytesPerSecond: 0,
+            physicalBytesPerSecond: 0,
             vpnBytesPerSecond: 0
         )
     }
@@ -264,7 +264,7 @@ public struct NetworkSample: Sendable {
             defaultInterfaces: defaultInterfaces,
             vpnRouteScope: vpnRouteScope,
             publicInternetState: state,
-            directBytesPerSecond: directBytesPerSecond,
+            physicalBytesPerSecond: physicalBytesPerSecond,
             vpnBytesPerSecond: vpnBytesPerSecond
         )
     }

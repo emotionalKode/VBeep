@@ -62,25 +62,28 @@ public final class NetworkSampler {
         }
 
         let activeRates = throughputRates(for: active, at: date)
-        let directInterfaceName = detection.pathKind == .vpn
+        let physicalInterfaceName = detection.pathKind == .vpn
             ? detection.physicalInterface
             : detection.activeInterface
-        let directInterface = directInterfaceName.flatMap { interfaceName in
+        let physicalInterfaceReading = physicalInterfaceName.flatMap { interfaceName in
             interfaces.first(where: { $0.name == interfaceName })
         }
-        let directRates = throughputRates(for: directInterface, at: date)
+        let physicalRates = throughputRates(
+            for: physicalInterfaceReading,
+            at: date
+        )
         let activeTotal = activeRates.download + activeRates.upload
-        let directTotal = directRates.download + directRates.upload
+        let physicalTotal = physicalRates.download + physicalRates.upload
         let displayedActiveRates: (download: Double, upload: Double)
         let vpnTotal: Double
         if detection.pathKind == .vpn {
             vpnTotal = detection.vpnRouteScope == .fullTunnel
-                ? max(activeTotal, directTotal)
+                ? max(activeTotal, physicalTotal)
                 : activeTotal
             displayedActiveRates = detection.vpnRouteScope == .fullTunnel
                 && activeTotal == 0
-                && directTotal > 0
-                ? directRates
+                && physicalTotal > 0
+                ? physicalRates
                 : activeRates
         } else {
             vpnTotal = 0
@@ -105,7 +108,7 @@ public final class NetworkSampler {
             interfaces: interfaces,
             defaultInterfaces: cachedRoutes.defaultInterfaces,
             vpnRouteScope: detection.vpnRouteScope,
-            directBytesPerSecond: directTotal,
+            physicalBytesPerSecond: physicalTotal,
             vpnBytesPerSecond: vpnTotal
         )
     }

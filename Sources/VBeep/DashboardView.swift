@@ -101,7 +101,7 @@ struct DashboardView: View {
             )
             chartLegendItem(
                 color: .green,
-                text: L10n.text("直连链路", "Direct link")
+                text: L10n.text("物理链路", "Physical link")
             )
         }
         .font(.system(size: 10, weight: .medium))
@@ -271,7 +271,7 @@ private struct ThroughputChart: View {
 
             let maxValue = max(
                 samples.map {
-                    max(max($0.vpn, $0.upload), $0.direct)
+                    max(max($0.vpn, $0.upload), $0.physical)
                 }.max() ?? 1,
                 1
             )
@@ -283,7 +283,7 @@ private struct ThroughputChart: View {
 
             drawSeries(
                 samples: samples,
-                value: \.direct,
+                value: \.physical,
                 color: .green,
                 maxValue: maxValue,
                 inset: inset,

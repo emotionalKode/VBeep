@@ -306,7 +306,7 @@ do {
         uploadBytesPerSecond: 700,
         interfaces: [],
         defaultInterfaces: [],
-        directBytesPerSecond: 640
+        physicalBytesPerSecond: 640
     )
     try expect(
         busyVPN.hasVPNTraffic(threshold: 0),
@@ -325,7 +325,7 @@ do {
         "公网不可达时吞吐应清零"
     )
     try expectEqual(
-        unreachableInternet.directBytesPerSecond,
+        unreachableInternet.physicalBytesPerSecond,
         0,
         "公网不可达时直连曲线应清零"
     )
@@ -362,7 +362,7 @@ do {
         "公网探测自身流量不应触发紫灯"
     )
     try expectEqual(
-        busyVPN.suppressingTraffic().directBytesPerSecond,
+        busyVPN.suppressingTraffic().physicalBytesPerSecond,
         0,
         "屏蔽探测流量时直连曲线也应清零"
     )
@@ -377,7 +377,7 @@ do {
         interfaces: [],
         defaultInterfaces: ["utun4", "en1"],
         vpnRouteScope: .fullTunnel,
-        directBytesPerSecond: 900,
+        physicalBytesPerSecond: 900,
         vpnBytesPerSecond: 900
     )
     try expect(
@@ -418,7 +418,7 @@ do {
                 + "↓ \(Int(live.downloadBytesPerSecond)) B/s "
                 + "↑ \(Int(live.uploadBytesPerSecond)) B/s "
                 + "VPN \(Int(live.vpnBytesPerSecond)) B/s "
-                + "direct \(Int(live.directBytesPerSecond)) B/s · "
+                + "physical \(Int(live.physicalBytesPerSecond)) B/s · "
                 + live.reason
         )
         if let physicalInterface = live.physicalInterface,
