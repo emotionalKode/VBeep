@@ -192,7 +192,7 @@ struct DashboardView: View {
     }
 
     private var hasVPNTraffic: Bool {
-        sample.hasVPNTraffic(threshold: MenuBarLampRenderer.trafficThreshold)
+        sample.hasVPNTraffic(threshold: NetworkTrafficPolicy.trafficThreshold)
     }
 
     private var statusLabel: String {

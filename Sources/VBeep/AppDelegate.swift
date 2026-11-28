@@ -7,12 +7,10 @@ import VBeepCore
 final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let monitor = NetworkMonitor()
     private var latestSample = NetworkSample.empty
+    private let lampView = StatusLampView()
     private var statusItem: NSStatusItem?
     private var popover: NSPopover?
     private var preferencesWindow: NSWindow?
-    private var iconTimer: Timer?
-    private var iconPhaseStartedAt = Date()
-    private let lampFrames = MenuBarFrameStore()
     private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -21,10 +19,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         configureStatusItem()
         configurePopover()
         observeNetwork()
-    }
-
-    func applicationWillTerminate(_ notification: Notification) {
-        iconTimer?.invalidate()
     }
 
     private func configureStatusItem() {
@@ -37,12 +31,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         button.target = self
         button.imagePosition = .imageOnly
         button.imageScaling = .scaleProportionallyDown
+        button.image = nil
+        button.title = ""
         button.setAccessibilityLabel(L10n.text(
             "VBeep 网络状态",
             "VBeep network status"
         ))
+        lampView.translatesAutoresizingMaskIntoConstraints = false
+        lampView.onClick = { [weak self] in
+            self?.togglePopover()
+        }
+        button.addSubview(lampView)
+        NSLayoutConstraint.activate([
+            lampView.centerXAnchor.constraint(equalTo: button.centerXAnchor),
+            lampView.centerYAnchor.constraint(equalTo: button.centerYAnchor),
+            lampView.widthAnchor.constraint(
+                equalToConstant: StatusLampView.preferredSize.width
+            ),
+            lampView.heightAnchor.constraint(
+                equalToConstant: StatusLampView.preferredSize.height
+            )
+        ])
         statusItem = item
-        updateStatusIcon()
+        lampView.update(with: latestSample)
     }
 
     private func configurePopover() {
@@ -81,56 +92,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     private func sampleDidChange(_ sample: NetworkSample) {
         latestSample = sample
-        updateStatusIcon(force: true)
-        updatePulseTimer(for: sample)
+        lampView.update(with: sample)
         statusItem?.button?.toolTip = tooltip(for: sample)
         statusItem?.button?.setAccessibilityValue(accessibilitySummary(for: sample))
-    }
-
-    private func updatePulseTimer(for sample: NetworkSample) {
-        let shouldAnimate = sample.hasVPNTraffic(
-            threshold: MenuBarLampRenderer.trafficThreshold
-        )
-
-        if shouldAnimate, iconTimer == nil {
-            iconPhaseStartedAt = Date()
-            let timer = Timer(
-                timeInterval: 1.0 / 10.0,
-                target: self,
-                selector: #selector(animationTick),
-                userInfo: nil,
-                repeats: true
-            )
-            RunLoop.main.add(timer, forMode: .common)
-            iconTimer = timer
-        } else if !shouldAnimate {
-            iconTimer?.invalidate()
-            iconTimer = nil
-        }
-    }
-
-    @objc private func animationTick() {
-        updateStatusIcon()
-    }
-
-    private func updateStatusIcon(force: Bool = false) {
-        guard let button = statusItem?.button else {
-            return
-        }
-
-        let sample = latestSample
-        let shouldAnimate = sample.hasVPNTraffic(
-            threshold: MenuBarLampRenderer.trafficThreshold
-        )
-        guard force || shouldAnimate else {
-            return
-        }
-
-        let phase = Date().timeIntervalSince(iconPhaseStartedAt)
-        let image = lampFrames.image(for: sample, elapsed: phase)
-        if button.image !== image {
-            button.image = image
-        }
     }
 
     private func tooltip(for sample: NetworkSample) -> String {
@@ -138,7 +102,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             ?? L10n.text("无接口", "No interface")
         let status: String
         if sample.pathKind == .vpn {
-            status = sample.hasVPNTraffic(threshold: MenuBarLampRenderer.trafficThreshold)
+            status = sample.hasVPNTraffic(
+                threshold: NetworkTrafficPolicy.trafficThreshold
+            )
                 ? L10n.text("VPN · 传输中", "VPN · Active")
                 : L10n.text("VPN · 空闲", "VPN · Idle")
         } else {

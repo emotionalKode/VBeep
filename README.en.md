@@ -16,6 +16,8 @@ The purple VPN curve combines VPN download and upload traffic, so it remains vis
 
 `nettop` runs in low-CPU mode and refreshes every 5 seconds. Chart history and SwiftUI state publication stop while the popover is closed. While it is visible, speed cards and chart history update once per second, while the menu-bar status still samples every 0.5 seconds.
 
+The menu-bar lamp uses `CAShapeLayer` and Core Animation, with the pulse rendered by the system compositor. The app updates layers only when the network state or throughput band changes instead of replacing the menu-bar image on every frame.
+
 ## Features
 
 - Reads interface byte counters directly without packet capture or administrator privileges
