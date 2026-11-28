@@ -1,5 +1,7 @@
 # VBeep
 
+简体中文 | [English](README.en.md)
+
 VBeep 是一个原生 macOS 菜单栏网络状态灯：
 
 - 直连：纯绿色圆灯
