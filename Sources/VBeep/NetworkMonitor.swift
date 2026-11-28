@@ -8,7 +8,7 @@ struct ThroughputPoint: Identifiable {
     let download: Double
     let upload: Double
     let vpn: Double
-    let physical: Double
+    let nonVPN: Double
 }
 
 final class NetworkMonitor: ObservableObject {
@@ -132,7 +132,7 @@ final class NetworkMonitor: ObservableObject {
                 download: nextSample.downloadBytesPerSecond,
                 upload: nextSample.uploadBytesPerSecond,
                 vpn: nextSample.vpnBytesPerSecond,
-                physical: nextSample.physicalBytesPerSecond
+                nonVPN: nextSample.estimatedNonVPNBytesPerSecond
             )
         )
 

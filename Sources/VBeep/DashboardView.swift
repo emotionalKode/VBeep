@@ -101,7 +101,7 @@ struct DashboardView: View {
             )
             chartLegendItem(
                 color: .green,
-                text: L10n.text("物理链路", "Physical link")
+                text: L10n.text("非 VPN（估算）", "Non-VPN estimate")
             )
         }
         .font(.system(size: 10, weight: .medium))
@@ -271,7 +271,7 @@ private struct ThroughputChart: View {
 
             let maxValue = max(
                 samples.map {
-                    max(max($0.vpn, $0.upload), $0.physical)
+                    max(max($0.vpn, $0.upload), $0.nonVPN)
                 }.max() ?? 1,
                 1
             )
@@ -283,7 +283,7 @@ private struct ThroughputChart: View {
 
             drawSeries(
                 samples: samples,
-                value: \.physical,
+                value: \.nonVPN,
                 color: .green,
                 maxValue: maxValue,
                 inset: inset,

@@ -384,6 +384,30 @@ do {
         fullTunnelFallback.hasVPNTraffic(threshold: 0),
         "全隧道下 utun 计数为 0 时应使用物理链路吞吐"
     )
+    try expectEqual(
+        fullTunnelFallback.estimatedNonVPNBytesPerSecond,
+        0,
+        "全隧道下非 VPN 估算应接近零"
+    )
+    let splitEstimate = NetworkSample(
+        timestamp: Date(),
+        pathKind: .vpn,
+        activeInterface: "utun5",
+        physicalInterface: "en1",
+        reason: "test",
+        downloadBytesPerSecond: 800,
+        uploadBytesPerSecond: 200,
+        interfaces: [],
+        defaultInterfaces: ["en1"],
+        vpnRouteScope: .splitTunnel,
+        physicalBytesPerSecond: 1_500,
+        vpnBytesPerSecond: 1_000
+    )
+    try expectEqual(
+        splitEstimate.estimatedNonVPNBytesPerSecond,
+        500,
+        "非 VPN 估算应使用物理吞吐减 VPN 吞吐"
+    )
     try expect(
         PublicInternetResponseValidator.isSuccess(
             statusCode: 200,
@@ -418,7 +442,8 @@ do {
                 + "↓ \(Int(live.downloadBytesPerSecond)) B/s "
                 + "↑ \(Int(live.uploadBytesPerSecond)) B/s "
                 + "VPN \(Int(live.vpnBytesPerSecond)) B/s "
-                + "physical \(Int(live.physicalBytesPerSecond)) B/s · "
+                + "physical \(Int(live.physicalBytesPerSecond)) B/s "
+                + "non-VPN \(Int(live.estimatedNonVPNBytesPerSecond)) B/s · "
                 + live.reason
         )
         if let physicalInterface = live.physicalInterface,

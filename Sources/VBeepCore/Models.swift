@@ -190,6 +190,10 @@ public struct NetworkSample: Sendable {
         downloadBytesPerSecond + uploadBytesPerSecond
     }
 
+    public var estimatedNonVPNBytesPerSecond: Double {
+        max(physicalBytesPerSecond - vpnBytesPerSecond, 0)
+    }
+
     public func hasVPNTraffic(threshold: Double) -> Bool {
         pathKind == .vpn && vpnBytesPerSecond > threshold
     }
