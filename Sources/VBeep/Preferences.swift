@@ -4,13 +4,15 @@ import VBeepCore
 enum PreferenceKey {
     static let detectionMode = "networkDetectionMode"
     static let manualInterface = "manualVPNInterface"
+    static let appLanguage = AppLanguage.storageKey
 }
 
 enum Preferences {
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [
             PreferenceKey.detectionMode: DetectionMode.automatic.rawValue,
-            PreferenceKey.manualInterface: ""
+            PreferenceKey.manualInterface: "",
+            PreferenceKey.appLanguage: AppLanguage.system.rawValue
         ])
     }
 

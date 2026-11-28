@@ -1,11 +1,15 @@
 import Combine
 import Foundation
 import ServiceManagement
+import VBeepCore
 
 final class LaunchAtLoginController: ObservableObject {
     @Published private(set) var isEnabled = false
     @Published private(set) var requiresApproval = false
-    @Published private(set) var statusDescription = "未启用"
+    @Published private(set) var statusDescription = L10n.text(
+        "未启用",
+        "Disabled"
+    )
     @Published private(set) var errorMessage: String?
 
     init() {
@@ -40,23 +44,32 @@ final class LaunchAtLoginController: ObservableObject {
         case .enabled:
             isEnabled = true
             requiresApproval = false
-            statusDescription = "已启用"
+            statusDescription = L10n.text("已启用", "Enabled")
         case .requiresApproval:
             isEnabled = true
             requiresApproval = true
-            statusDescription = "已注册，等待在系统设置中允许"
+            statusDescription = L10n.text(
+                "已注册，等待在系统设置中允许",
+                "Registered; approval required in System Settings"
+            )
         case .notRegistered:
             isEnabled = false
             requiresApproval = false
-            statusDescription = "未启用"
+            statusDescription = L10n.text("未启用", "Disabled")
         case .notFound:
             isEnabled = false
             requiresApproval = false
-            statusDescription = "当前应用无法注册为登录项"
+            statusDescription = L10n.text(
+                "当前应用无法注册为登录项",
+                "This app cannot be registered as a login item"
+            )
         @unknown default:
             isEnabled = false
             requiresApproval = false
-            statusDescription = "登录项状态未知"
+            statusDescription = L10n.text(
+                "登录项状态未知",
+                "Unknown login item status"
+            )
         }
     }
 }

@@ -35,6 +35,39 @@ func interface(_ name: String, address: String) -> InterfaceReading {
 }
 
 do {
+    try expectEqual(
+        AppLanguage.resolve(
+            override: AppLanguage.system.rawValue,
+            preferredLanguageIdentifier: "en-US"
+        ),
+        .english,
+        "系统英文环境应选择英文界面"
+    )
+    try expectEqual(
+        AppLanguage.resolve(
+            override: AppLanguage.english.rawValue,
+            preferredLanguageIdentifier: "zh-Hans"
+        ),
+        .english,
+        "手动英文应覆盖系统中文"
+    )
+    try expectEqual(
+        AppLanguage.resolve(
+            override: AppLanguage.system.rawValue,
+            preferredLanguageIdentifier: "zh-Hans-CN"
+        ),
+        .simplifiedChinese,
+        "系统中文环境应选择中文界面"
+    )
+    try expectEqual(
+        AppLanguage.resolve(
+            override: AppLanguage.system.rawValue,
+            preferredLanguageIdentifier: "fr-FR"
+        ),
+        .english,
+        "非中文系统应默认英文界面"
+    )
+
     let routeTable = RouteTableParser.parse(
         """
         Routing tables

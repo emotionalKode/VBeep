@@ -9,6 +9,8 @@ struct PreferencesView: View {
     private var detectionMode = DetectionMode.automatic.rawValue
     @AppStorage(PreferenceKey.manualInterface)
     private var manualInterface = ""
+    @AppStorage(PreferenceKey.appLanguage)
+    private var interfaceLanguage = AppLanguage.system.rawValue
 
     private var availableInterfaces: [InterfaceReading] {
         monitor.sample.interfaces.filter { $0.isUp }
@@ -16,10 +18,25 @@ struct PreferencesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("VBeep 设置")
+            Text(L10n.text("VBeep 设置", "VBeep Settings"))
                 .font(.system(size: 20, weight: .semibold, design: .rounded))
 
-            Picker("VPN 检测方式", selection: $detectionMode) {
+            Picker(
+                L10n.text("界面语言", "Language"),
+                selection: $interfaceLanguage
+            ) {
+                ForEach(AppLanguage.allCases, id: \.rawValue) { language in
+                    Text(L10n.languageName(for: language)).tag(language.rawValue)
+                }
+            }
+            .pickerStyle(.segmented)
+
+            Divider()
+
+            Picker(
+                L10n.text("VPN 检测方式", "VPN detection"),
+                selection: $detectionMode
+            ) {
                 ForEach(DetectionMode.allCases, id: \.rawValue) { mode in
                     Text(mode.displayName).tag(mode.rawValue)
                 }
@@ -27,19 +44,28 @@ struct PreferencesView: View {
             .pickerStyle(.segmented)
 
             if detectionMode == DetectionMode.manual.rawValue {
-                Picker("VPN 接口", selection: $manualInterface) {
-                    Text("请选择").tag("")
+                Picker(
+                    L10n.text("VPN 接口", "VPN interface"),
+                    selection: $manualInterface
+                ) {
+                    Text(L10n.text("请选择", "Choose an interface")).tag("")
                     ForEach(availableInterfaces) { interface in
                         Text("\(interface.name)  ·  \(interface.addressSummary)")
                             .tag(interface.name)
                     }
                 }
 
-                Text("手动模式适合自动检测把握不准、或同时有多个 VPN 接口的情况。")
+                Text(L10n.text(
+                    "手动模式适合自动检测把握不准、或同时有多个 VPN 接口的情况。",
+                    "Use manual mode when automatic detection is ambiguous or multiple VPN interfaces are active."
+                ))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             } else {
-                Text("自动模式会检查默认路由，以及带有效 IP 地址和路由的 utun、ppp、ipsec、tun、tap 接口。")
+                Text(L10n.text(
+                    "自动模式会检查默认路由，以及带有效 IP 地址和路由的 utun、ppp、ipsec、wg 接口。通用 tun/tap 需要手动选择。",
+                    "Automatic mode checks the default route and utun, ppp, ipsec, or wg interfaces with usable addresses and routes. Select generic tun/tap interfaces manually."
+                ))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }
@@ -49,7 +75,7 @@ struct PreferencesView: View {
             VStack(alignment: .leading, spacing: 7) {
                 HStack {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("登录时自动启动")
+                        Text(L10n.text("登录时自动启动", "Launch at login"))
                             .font(.system(size: 13, weight: .medium))
                         Text(launchAtLogin.statusDescription)
                             .font(.system(size: 10))
@@ -67,18 +93,29 @@ struct PreferencesView: View {
                     )
                     .labelsHidden()
                     .toggleStyle(.switch)
-                    .accessibilityLabel("登录时自动启动")
+                    .accessibilityLabel(L10n.text(
+                        "登录时自动启动",
+                        "Launch at login"
+                    ))
                     .accessibilityValue(
-                        launchAtLogin.isEnabled ? "已启用" : "未启用"
+                        launchAtLogin.isEnabled
+                            ? L10n.text("已启用", "Enabled")
+                            : L10n.text("未启用", "Disabled")
                     )
                 }
 
-                Text("建议先将 VBeep.app 移入“应用程序”后再启用。")
+                Text(L10n.text(
+                    "建议先将 VBeep.app 移入“应用程序”后再启用。",
+                    "Move VBeep.app to Applications before enabling this option."
+                ))
                     .font(.system(size: 10))
                     .foregroundStyle(.tertiary)
 
                 if launchAtLogin.requiresApproval {
-                    Button("前往系统设置允许") {
+                    Button(L10n.text(
+                        "前往系统设置允许",
+                        "Open Login Items Settings"
+                    )) {
                         launchAtLogin.openLoginItemsSettings()
                     }
                     .buttonStyle(.link)
@@ -86,7 +123,10 @@ struct PreferencesView: View {
                 }
 
                 if let errorMessage = launchAtLogin.errorMessage {
-                    Text("无法更新登录项：\(errorMessage)")
+                    Text(L10n.text(
+                        "无法更新登录项：\(errorMessage)",
+                        "Unable to update login item: \(errorMessage)"
+                    ))
                         .font(.system(size: 10))
                         .foregroundStyle(.red)
                 }
@@ -95,12 +135,21 @@ struct PreferencesView: View {
             Divider()
 
             HStack(spacing: 20) {
-                legend(color: .green, text: "直连")
+                legend(
+                    color: .green,
+                    text: L10n.text("直连", "Direct")
+                )
                 legend(
                     color: Color(red: 0.76, green: 0.36, blue: 0.98),
-                    text: "VPN：绿芯 + 紫外圈（吞吐时脉冲）"
+                    text: L10n.text(
+                        "VPN：绿芯 + 紫外圈（吞吐时脉冲）",
+                        "VPN: green core + purple ring"
+                    )
                 )
-                legend(color: .gray, text: "离线")
+                legend(
+                    color: .gray,
+                    text: L10n.text("离线", "Offline")
+                )
             }
 
             HStack {
@@ -115,11 +164,15 @@ struct PreferencesView: View {
             }
         }
         .padding(22)
-        .frame(width: 450)
+        .frame(width: 480)
         .onChange(of: detectionMode) { _ in
             monitor.forceRefresh()
         }
         .onChange(of: manualInterface) { _ in
+            monitor.forceRefresh()
+        }
+        .onChange(of: interfaceLanguage) { _ in
+            launchAtLogin.refreshStatus()
             monitor.forceRefresh()
         }
         .onAppear {

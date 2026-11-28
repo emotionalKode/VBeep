@@ -47,7 +47,10 @@ public enum NetworkDetector {
                 pathKind: .vpn,
                 activeInterface: primary.name,
                 physicalInterface: physical?.name,
-                reason: "默认路由经由 \(primary.name)",
+                reason: L10n.text(
+                    "默认路由经由 \(primary.name)",
+                    "Default route uses \(primary.name)"
+                ),
                 vpnRouteScope: .fullTunnel
             )
         }
@@ -73,7 +76,10 @@ public enum NetworkDetector {
                 pathKind: .vpn,
                 activeInterface: vpn.name,
                 physicalInterface: physical?.name,
-                reason: "\(vpn.name) 承载 VPN 路由",
+                reason: L10n.text(
+                    "\(vpn.name) 承载 VPN 路由",
+                    "\(vpn.name) carries VPN routes"
+                ),
                 vpnRouteScope: .splitTunnel
             )
         }
@@ -83,7 +89,10 @@ public enum NetworkDetector {
                 pathKind: .direct,
                 activeInterface: physical.name,
                 physicalInterface: physical.name,
-                reason: "流量走 \(physical.name) 直连"
+                reason: L10n.text(
+                    "流量走 \(physical.name) 直连",
+                    "Traffic uses direct interface \(physical.name)"
+                )
             )
         }
 
@@ -94,7 +103,10 @@ public enum NetworkDetector {
                 pathKind: .vpn,
                 activeInterface: vpn.name,
                 physicalInterface: nil,
-                reason: "检测到活动的 \(vpn.name)",
+                reason: L10n.text(
+                    "检测到活动的 \(vpn.name)",
+                    "Active \(vpn.name) detected"
+                ),
                 vpnRouteScope: .splitTunnel
             )
         }
@@ -103,7 +115,10 @@ public enum NetworkDetector {
             pathKind: .offline,
             activeInterface: nil,
             physicalInterface: nil,
-            reason: "没有可用的网络路径"
+            reason: L10n.text(
+                "没有可用的网络路径",
+                "No usable network path"
+            )
         )
     }
 
@@ -121,7 +136,10 @@ public enum NetworkDetector {
             pathKind: .offline,
             activeInterface: nil,
             physicalInterface: detection.physicalInterface,
-            reason: "\(interface)没有可用的物理网络链路",
+            reason: L10n.text(
+                "\(interface)没有可用的物理网络链路",
+                "\(interface)has no usable physical network link"
+            ),
             vpnRouteScope: detection.vpnRouteScope
         )
     }
@@ -139,7 +157,10 @@ public enum NetworkDetector {
                 pathKind: .direct,
                 activeInterface: interface.name,
                 physicalInterface: interface.name,
-                reason: "流量走 \(interface.name) 直连",
+                reason: L10n.text(
+                    "流量走 \(interface.name) 直连",
+                    "Traffic uses direct interface \(interface.name)"
+                ),
                 vpnRouteScope: nil
             )
         }
@@ -193,7 +214,10 @@ public enum NetworkDetector {
                 pathKind: physicalInterface == nil ? .offline : .direct,
                 activeInterface: physicalInterface?.name,
                 physicalInterface: physicalInterface?.name,
-                reason: "尚未选择 VPN 接口"
+                reason: L10n.text(
+                    "尚未选择 VPN 接口",
+                    "No VPN interface selected"
+                )
             )
         }
 
@@ -202,7 +226,10 @@ public enum NetworkDetector {
                 pathKind: .vpn,
                 activeInterface: selected.name,
                 physicalInterface: physicalInterface?.name,
-                reason: "手动监控 \(selected.name)",
+                reason: L10n.text(
+                    "手动监控 \(selected.name)",
+                    "Manually monitoring \(selected.name)"
+                ),
                 vpnRouteScope: .manual
             )
         }
@@ -212,7 +239,10 @@ public enum NetworkDetector {
                 pathKind: .direct,
                 activeInterface: physicalInterface.name,
                 physicalInterface: physicalInterface.name,
-                reason: "\(manualName) 未连接，流量走 \(physicalInterface.name)"
+                reason: L10n.text(
+                    "\(manualName) 未连接，流量走 \(physicalInterface.name)",
+                    "\(manualName) is disconnected; traffic uses \(physicalInterface.name)"
+                )
             )
         }
 
@@ -220,7 +250,10 @@ public enum NetworkDetector {
             pathKind: .offline,
             activeInterface: nil,
             physicalInterface: nil,
-            reason: "\(manualName) 未连接"
+            reason: L10n.text(
+                "\(manualName) 未连接",
+                "\(manualName) is disconnected"
+            )
         )
     }
 

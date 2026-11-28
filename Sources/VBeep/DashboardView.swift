@@ -75,13 +75,13 @@ struct DashboardView: View {
         HStack(spacing: 10) {
             SpeedCard(
                 symbol: "arrow.down",
-                label: "下载",
+                label: L10n.text("下载", "Download"),
                 value: Formatting.rate(sample.downloadBytesPerSecond),
                 color: sample.pathKind == .vpn ? accentColor : .green
             )
             SpeedCard(
                 symbol: "arrow.up",
-                label: "上传",
+                label: L10n.text("上传", "Upload"),
                 value: Formatting.rate(sample.uploadBytesPerSecond),
                 color: .orange
             )
@@ -100,12 +100,18 @@ struct DashboardView: View {
             if let physicalInterface = sample.physicalInterface,
                let vpnInterface = sample.pathKind == .vpn ? sample.activeInterface : nil {
                 Label(
-                    "VPN \(vpnInterface) · 物理链路 \(physicalInterface)",
+                    L10n.text(
+                        "VPN \(vpnInterface) · 物理链路 \(physicalInterface)",
+                        "VPN \(vpnInterface) · Physical link \(physicalInterface)"
+                    ),
                     systemImage: "lock.shield"
                 )
             } else if !sample.defaultInterfaces.isEmpty {
                 Label(
-                    "默认路由：\(sample.defaultInterfaces.joined(separator: ", "))",
+                    L10n.text(
+                        "默认路由：\(sample.defaultInterfaces.joined(separator: ", "))",
+                        "Default routes: \(sample.defaultInterfaces.joined(separator: ", "))"
+                    ),
                     systemImage: "arrow.triangle.branch"
                 )
             }
@@ -120,13 +126,16 @@ struct DashboardView: View {
         VStack(spacing: 9) {
             HStack {
                 Button(action: openSettings) {
-                    Label("设置", systemImage: "gearshape")
+                    Label(
+                        L10n.text("设置", "Settings"),
+                        systemImage: "gearshape"
+                    )
                 }
                 .buttonStyle(.plain)
 
                 Spacer()
 
-                Button("退出 VBeep", action: quit)
+                Button(L10n.text("退出 VBeep", "Quit VBeep"), action: quit)
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
             }
@@ -161,25 +170,36 @@ struct DashboardView: View {
         guard sample.pathKind == .vpn else {
             return sample.pathKind.displayName
         }
-        return hasVPNTraffic ? "VPN · 传输中" : "VPN · 空闲"
+        return hasVPNTraffic
+            ? L10n.text("VPN · 传输中", "VPN · Active")
+            : L10n.text("VPN · 空闲", "VPN · Idle")
     }
 
     private var publicInternetLabel: String {
         switch sample.publicInternetState {
         case .checking:
-            return "正在确认公网可达性"
+            return L10n.text(
+                "正在确认公网可达性",
+                "Checking public internet"
+            )
         case .reachable:
             if sample.pathKind == .vpn {
                 switch sample.vpnRouteScope {
                 case .fullTunnel:
-                    return "公网可达 · 经 VPN 路径"
+                    return L10n.text(
+                        "公网可达 · 经 VPN 路径",
+                        "Internet reachable · Via VPN"
+                    )
                 case .splitTunnel, .manual, .none:
-                    return "公网可达 · VPN 出口未验证"
+                    return L10n.text(
+                        "公网可达 · VPN 出口未验证",
+                        "Internet reachable · VPN exit unverified"
+                    )
                 }
             }
-            return "公网可达"
+            return L10n.text("公网可达", "Internet reachable")
         case .unreachable:
-            return "公网不可达"
+            return L10n.text("公网不可达", "Internet unreachable")
         }
     }
 }
@@ -257,7 +277,7 @@ private struct ThroughputChart: View {
         }
         .overlay {
             if samples.count <= 1 {
-                Text("正在采集吞吐…")
+                Text(L10n.text("正在采集吞吐…", "Collecting throughput…"))
                     .font(.system(size: 10))
                     .foregroundStyle(.tertiary)
             }

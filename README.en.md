@@ -26,6 +26,7 @@ Click the menu bar icon to view real-time download and upload speeds, a one-minu
 - Uses public HTTPS checks to verify actual internet reachability, including operator outages, unpaid service, and captive portals
 - Allows manual VPN interface selection in Settings
 - Supports launch at login from Settings
+- Interface supports System, English, and Simplified Chinese
 - Uses no analytics, telemetry, or third-party runtime dependencies
 
 ## Requirements

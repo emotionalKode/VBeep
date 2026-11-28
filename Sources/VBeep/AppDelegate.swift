@@ -36,7 +36,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         button.target = self
         button.imagePosition = .imageOnly
         button.imageScaling = .scaleProportionallyDown
-        button.setAccessibilityLabel("VBeep 网络状态")
+        button.setAccessibilityLabel(L10n.text(
+            "VBeep 网络状态",
+            "VBeep network status"
+        ))
         statusItem = item
         updateStatusIcon()
     }
@@ -66,6 +69,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.sampleDidChange(sample)
             }
             .store(in: &cancellables)
+
+        NotificationCenter.default.publisher(
+            for: UserDefaults.didChangeNotification
+        )
+        .receive(on: RunLoop.main)
+        .sink { [weak self] _ in
+            self?.localizationDidChange()
+        }
+        .store(in: &cancellables)
     }
 
     private func sampleDidChange(_ sample: NetworkSample) {
@@ -122,12 +134,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func tooltip(for sample: NetworkSample) -> String {
-        let interface = sample.activeInterface ?? "无接口"
+        let interface = sample.activeInterface
+            ?? L10n.text("无接口", "No interface")
         let status: String
         if sample.pathKind == .vpn {
             status = sample.hasVPNTraffic(threshold: MenuBarLampRenderer.trafficThreshold)
-                ? "VPN · 传输中"
-                : "VPN · 空闲"
+                ? L10n.text("VPN · 传输中", "VPN · Active")
+                : L10n.text("VPN · 空闲", "VPN · Idle")
         } else {
             status = sample.pathKind.displayName
         }
@@ -138,13 +151,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let publicState: String
         switch sample.publicInternetState {
         case .checking:
-            publicState = "正在确认公网"
+            publicState = L10n.text(
+                "正在确认公网",
+                "Checking public internet"
+            )
         case .reachable:
-            publicState = "公网可达"
+            publicState = L10n.text("公网可达", "Internet reachable")
         case .unreachable:
-            publicState = "公网不可达"
+            publicState = L10n.text("公网不可达", "Internet unreachable")
         }
-        return "\(sample.pathKind.displayName)，\(publicState)"
+        return L10n.text(
+            "\(sample.pathKind.displayName)，\(publicState)",
+            "\(sample.pathKind.displayName), \(publicState)"
+        )
+    }
+
+    private func localizationDidChange() {
+        statusItem?.button?.setAccessibilityLabel(L10n.text(
+            "VBeep 网络状态",
+            "VBeep network status"
+        ))
+        preferencesWindow?.title = L10n.text(
+            "VBeep 设置",
+            "VBeep Settings"
+        )
+        sampleDidChange(monitor.sample)
     }
 
     @objc private func togglePopover() {
@@ -171,12 +202,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let view = PreferencesView(monitor: monitor)
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 450, height: 440),
+            contentRect: NSRect(x: 0, y: 0, width: 480, height: 500),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
         )
-        window.title = "VBeep 设置"
+        window.title = L10n.text("VBeep 设置", "VBeep Settings")
         window.contentViewController = NSHostingController(rootView: view)
         window.isReleasedWhenClosed = false
         window.center()

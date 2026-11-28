@@ -8,9 +8,9 @@ public enum NetworkPathKind: String, CaseIterable, Sendable {
     public var displayName: String {
         switch self {
         case .offline:
-            return "离线"
+            return L10n.text("离线", "Offline")
         case .direct:
-            return "直连"
+            return L10n.text("直连", "Direct")
         case .vpn:
             return "VPN"
         }
@@ -24,9 +24,9 @@ public enum DetectionMode: String, CaseIterable, Sendable {
     public var displayName: String {
         switch self {
         case .automatic:
-            return "自动检测"
+            return L10n.text("自动检测", "Automatic")
         case .manual:
-            return "指定接口"
+            return L10n.text("指定接口", "Manual interface")
         }
     }
 }
@@ -91,7 +91,9 @@ public struct InterfaceReading: Identifiable, Equatable, Sendable {
 
     public var addressSummary: String {
         let usable = addresses.filter(Self.isUsableAddress)
-        return usable.isEmpty ? "无 IP" : usable.joined(separator: ", ")
+        return usable.isEmpty
+            ? L10n.text("无 IP", "No IP")
+            : usable.joined(separator: ", ")
     }
 
     public static func isUsableAddress(_ address: String) -> Bool {
@@ -196,8 +198,14 @@ public struct NetworkSample: Sendable {
         }
 
         let reason = state == .checking
-            ? "正在确认公网可达性"
-            : "公网不可达（本地链路仍连接）"
+            ? L10n.text(
+                "正在确认公网可达性",
+                "Checking public internet reachability"
+            )
+            : L10n.text(
+                "公网不可达（本地链路仍连接）",
+                "Public internet unreachable (local link remains connected)"
+            )
 
         return NetworkSample(
             timestamp: timestamp,
@@ -253,7 +261,7 @@ public struct NetworkSample: Sendable {
         pathKind: .offline,
         activeInterface: nil,
         physicalInterface: nil,
-        reason: "正在检测网络",
+        reason: L10n.text("正在检测网络", "Detecting network"),
         downloadBytesPerSecond: 0,
         uploadBytesPerSecond: 0,
         interfaces: [],
