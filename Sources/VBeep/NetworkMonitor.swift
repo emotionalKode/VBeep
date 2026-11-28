@@ -7,6 +7,7 @@ struct ThroughputPoint: Identifiable {
     let date: Date
     let download: Double
     let upload: Double
+    let direct: Double
 }
 
 final class NetworkMonitor: ObservableObject {
@@ -128,7 +129,8 @@ final class NetworkMonitor: ObservableObject {
             ThroughputPoint(
                 date: nextSample.timestamp,
                 download: nextSample.downloadBytesPerSecond,
-                upload: nextSample.uploadBytesPerSecond
+                upload: nextSample.uploadBytesPerSecond,
+                direct: nextSample.directBytesPerSecond
             )
         )
 

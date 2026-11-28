@@ -152,6 +152,7 @@ public struct NetworkSample: Sendable {
     public let defaultInterfaces: [String]
     public let vpnRouteScope: VPNRouteScope?
     public let publicInternetState: PublicInternetState
+    public let directBytesPerSecond: Double
 
     public init(
         timestamp: Date,
@@ -164,7 +165,8 @@ public struct NetworkSample: Sendable {
         interfaces: [InterfaceReading],
         defaultInterfaces: [String],
         vpnRouteScope: VPNRouteScope? = nil,
-        publicInternetState: PublicInternetState = .checking
+        publicInternetState: PublicInternetState = .checking,
+        directBytesPerSecond: Double = 0
     ) {
         self.timestamp = timestamp
         self.pathKind = pathKind
@@ -177,6 +179,7 @@ public struct NetworkSample: Sendable {
         self.defaultInterfaces = defaultInterfaces
         self.vpnRouteScope = vpnRouteScope
         self.publicInternetState = publicInternetState
+        self.directBytesPerSecond = directBytesPerSecond
     }
 
     public var totalBytesPerSecond: Double {
@@ -218,7 +221,8 @@ public struct NetworkSample: Sendable {
             interfaces: interfaces,
             defaultInterfaces: defaultInterfaces,
             vpnRouteScope: vpnRouteScope,
-            publicInternetState: state
+            publicInternetState: state,
+            directBytesPerSecond: 0
         )
     }
 
@@ -234,7 +238,8 @@ public struct NetworkSample: Sendable {
             interfaces: interfaces,
             defaultInterfaces: defaultInterfaces,
             vpnRouteScope: vpnRouteScope,
-            publicInternetState: publicInternetState
+            publicInternetState: publicInternetState,
+            directBytesPerSecond: 0
         )
     }
 
@@ -252,7 +257,8 @@ public struct NetworkSample: Sendable {
             interfaces: interfaces,
             defaultInterfaces: defaultInterfaces,
             vpnRouteScope: vpnRouteScope,
-            publicInternetState: state
+            publicInternetState: state,
+            directBytesPerSecond: directBytesPerSecond
         )
     }
 

@@ -305,7 +305,8 @@ do {
         downloadBytesPerSecond: 1_500,
         uploadBytesPerSecond: 700,
         interfaces: [],
-        defaultInterfaces: []
+        defaultInterfaces: [],
+        directBytesPerSecond: 640
     )
     try expect(
         busyVPN.hasVPNTraffic(threshold: 0),
@@ -322,6 +323,11 @@ do {
         unreachableInternet.totalBytesPerSecond,
         0,
         "公网不可达时吞吐应清零"
+    )
+    try expectEqual(
+        unreachableInternet.directBytesPerSecond,
+        0,
+        "公网不可达时直连曲线应清零"
     )
     try expectEqual(
         unreachableInternet.publicInternetState,
@@ -355,6 +361,11 @@ do {
         !busyVPN.suppressingTraffic().hasVPNTraffic(threshold: 0),
         "公网探测自身流量不应触发紫灯"
     )
+    try expectEqual(
+        busyVPN.suppressingTraffic().directBytesPerSecond,
+        0,
+        "屏蔽探测流量时直连曲线也应清零"
+    )
     try expect(
         PublicInternetResponseValidator.isSuccess(
             statusCode: 200,
@@ -387,7 +398,8 @@ do {
             "Live: \(live.pathKind.displayName) · "
                 + "\(live.activeInterface ?? "无接口") · "
                 + "↓ \(Int(live.downloadBytesPerSecond)) B/s "
-                + "↑ \(Int(live.uploadBytesPerSecond)) B/s · "
+                + "↑ \(Int(live.uploadBytesPerSecond)) B/s "
+                + "direct \(Int(live.directBytesPerSecond)) B/s · "
                 + live.reason
         )
         if let physicalInterface = live.physicalInterface,

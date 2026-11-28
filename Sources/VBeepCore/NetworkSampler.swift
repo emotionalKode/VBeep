@@ -61,27 +61,14 @@ public final class NetworkSampler {
             interfaces.first(where: { $0.name == activeName })
         }
 
-        var downloadSpeed: Double = 0
-        var uploadSpeed: Double = 0
-
-        if detection.pathKind != .offline,
-           let active,
-           let previous = previousCounters[active.name],
-           let previousDate {
-            let elapsed = max(date.timeIntervalSince(previousDate), 0.001)
-            let receivedDelta = CounterMath.delta(
-                current: active.receivedBytes,
-                previous: previous.received,
-                counterWidth: active.counterWidth
-            )
-            let sentDelta = CounterMath.delta(
-                current: active.sentBytes,
-                previous: previous.sent,
-                counterWidth: active.counterWidth
-            )
-            downloadSpeed = Double(receivedDelta) / elapsed
-            uploadSpeed = Double(sentDelta) / elapsed
+        let activeRates = throughputRates(for: active, at: date)
+        let directInterfaceName = detection.pathKind == .vpn
+            ? detection.physicalInterface
+            : detection.activeInterface
+        let directInterface = directInterfaceName.flatMap { interfaceName in
+            interfaces.first(where: { $0.name == interfaceName })
         }
+        let directRates = throughputRates(for: directInterface, at: date)
 
         previousDate = date
         previousCounters = Dictionary(
@@ -96,11 +83,39 @@ public final class NetworkSampler {
             activeInterface: detection.activeInterface,
             physicalInterface: detection.physicalInterface,
             reason: detection.reason,
-            downloadBytesPerSecond: downloadSpeed,
-            uploadBytesPerSecond: uploadSpeed,
+            downloadBytesPerSecond: activeRates.download,
+            uploadBytesPerSecond: activeRates.upload,
             interfaces: interfaces,
             defaultInterfaces: cachedRoutes.defaultInterfaces,
-            vpnRouteScope: detection.vpnRouteScope
+            vpnRouteScope: detection.vpnRouteScope,
+            directBytesPerSecond: directRates.download + directRates.upload
+        )
+    }
+
+    private func throughputRates(
+        for interface: InterfaceReading?,
+        at date: Date
+    ) -> (download: Double, upload: Double) {
+        guard let interface,
+              let previous = previousCounters[interface.name],
+              let previousDate else {
+            return (0, 0)
+        }
+
+        let elapsed = max(date.timeIntervalSince(previousDate), 0.001)
+        let receivedDelta = CounterMath.delta(
+            current: interface.receivedBytes,
+            previous: previous.received,
+            counterWidth: interface.counterWidth
+        )
+        let sentDelta = CounterMath.delta(
+            current: interface.sentBytes,
+            previous: previous.sent,
+            counterWidth: interface.counterWidth
+        )
+        return (
+            Double(receivedDelta) / elapsed,
+            Double(sentDelta) / elapsed
         )
     }
 

@@ -12,6 +12,7 @@ struct DashboardView: View {
         VStack(alignment: .leading, spacing: 16) {
             header
             speedCards
+            chartLegend
             ThroughputChart(samples: monitor.history)
             connectionDetails
             Divider()
@@ -85,6 +86,34 @@ struct DashboardView: View {
                 value: Formatting.rate(sample.uploadBytesPerSecond),
                 color: .orange
             )
+        }
+    }
+
+    private var chartLegend: some View {
+        HStack(spacing: 12) {
+            chartLegendItem(
+                color: Color(red: 0.76, green: 0.36, blue: 0.98),
+                text: L10n.text("下载", "Download")
+            )
+            chartLegendItem(
+                color: .orange,
+                text: L10n.text("上传", "Upload")
+            )
+            chartLegendItem(
+                color: .green,
+                text: L10n.text("直连链路", "Direct link")
+            )
+        }
+        .font(.system(size: 10, weight: .medium))
+        .foregroundStyle(.secondary)
+    }
+
+    private func chartLegendItem(color: Color, text: String) -> some View {
+        HStack(spacing: 4) {
+            Capsule()
+                .fill(color)
+                .frame(width: 12, height: 2)
+            Text(text)
         }
     }
 
@@ -241,7 +270,9 @@ private struct ThroughputChart: View {
             }
 
             let maxValue = max(
-                samples.map { max($0.download, $0.upload) }.max() ?? 1,
+                samples.map {
+                    max(max($0.download, $0.upload), $0.direct)
+                }.max() ?? 1,
                 1
             )
             let inset: CGFloat = 2
@@ -250,6 +281,15 @@ private struct ThroughputChart: View {
                 height: max(size.height - inset * 2, 1)
             )
 
+            drawSeries(
+                samples: samples,
+                value: \.direct,
+                color: .green,
+                maxValue: maxValue,
+                inset: inset,
+                size: chartSize,
+                context: &context
+            )
             drawSeries(
                 samples: samples,
                 value: \.download,
