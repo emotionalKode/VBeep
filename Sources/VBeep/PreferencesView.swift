@@ -3,6 +3,7 @@ import VBeepCore
 
 struct PreferencesView: View {
     @ObservedObject var monitor: NetworkMonitor
+    @StateObject private var launchAtLogin = LaunchAtLoginController()
     @AppStorage(PreferenceKey.detectionMode)
     private var detectionMode = DetectionMode.automatic.rawValue
     @AppStorage(PreferenceKey.manualInterface)
@@ -40,6 +41,50 @@ struct PreferencesView: View {
                 Text("自动模式会检查默认路由，以及带有效 IP 地址和路由的 utun、ppp、ipsec、tun、tap 接口。")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
+            }
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 7) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("登录时自动启动")
+                            .font(.system(size: 13, weight: .medium))
+                        Text(launchAtLogin.statusDescription)
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Spacer()
+
+                    Toggle(
+                        "",
+                        isOn: Binding(
+                            get: { launchAtLogin.isEnabled },
+                            set: { launchAtLogin.setEnabled($0) }
+                        )
+                    )
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                }
+
+                Text("建议先将 VBeep.app 移入“应用程序”后再启用。")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.tertiary)
+
+                if launchAtLogin.requiresApproval {
+                    Button("前往系统设置允许") {
+                        launchAtLogin.openLoginItemsSettings()
+                    }
+                    .buttonStyle(.link)
+                    .font(.system(size: 11))
+                }
+
+                if let errorMessage = launchAtLogin.errorMessage {
+                    Text("无法更新登录项：\(errorMessage)")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.red)
+                }
             }
 
             Divider()

@@ -22,6 +22,7 @@ Click the menu bar icon to view real-time download and upload speeds, a one-minu
 - Prioritizes offline status when the physical Wi-Fi or Ethernet link is unavailable instead of treating a stale VPN route as online
 - Uses Apple HTTPS checks to verify actual public internet reachability, including operator outages, unpaid service, and captive portals
 - Allows manual VPN interface selection in Settings
+- Supports launch at login from Settings
 - Uses no analytics, telemetry, or third-party runtime dependencies
 
 ## Requirements
