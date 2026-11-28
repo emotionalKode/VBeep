@@ -132,13 +132,11 @@ public final class NetworkSampler {
                 interfaceName: candidate.name,
                 at: date
             )?.isUsable
-            switch status {
-            case true:
+            if status == true {
                 return (candidate, true)
-            case nil:
+            }
+            if status == nil {
                 sawUnknown = true
-            case false:
-                continue
             }
         }
 
