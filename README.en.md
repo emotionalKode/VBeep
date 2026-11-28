@@ -61,6 +61,12 @@ The current build script produces a native-architecture app for the Mac running 
 - Intel Mac: `x86_64`
 - The current script does not directly produce a Universal 2 package
 
+The application icon source is stored at `App/AppIconSource.jpg`. After replacing it, run:
+
+```sh
+./scripts/build_app_icon.sh
+```
+
 ```sh
 ./scripts/build_app.sh
 open dist/VBeep.app

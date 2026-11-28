@@ -37,6 +37,7 @@ fi
 mkdir -p "$contents_path/MacOS" "$contents_path/Resources"
 cp "$binary_directory/VBeep" "$contents_path/MacOS/VBeep"
 cp "$project_root/App/Info.plist" "$contents_path/Info.plist"
+cp "$project_root/App/AppIcon.icns" "$contents_path/Resources/AppIcon.icns"
 chmod +x "$contents_path/MacOS/VBeep"
 
 plutil -lint "$contents_path/Info.plist" >/dev/null

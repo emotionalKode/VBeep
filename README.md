@@ -61,6 +61,12 @@ VBeep 是一个原生 macOS 菜单栏网络状态灯：
 - 在 Intel Mac 上生成 `x86_64`
 - 当前脚本尚未直接生成 Universal 2 包
 
+应用图标源文件位于 `App/AppIconSource.jpg`。修改图标后运行：
+
+```sh
+./scripts/build_app_icon.sh
+```
+
 ```sh
 ./scripts/build_app.sh
 open dist/VBeep.app
