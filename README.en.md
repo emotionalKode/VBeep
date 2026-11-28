@@ -12,7 +12,7 @@ VBeep is a native macOS menu bar network status indicator:
 
 Click the menu bar icon to view real-time download and upload speeds, a one-minute throughput chart, the active interface, default routes, VPN detection details, and public internet reachability.
 
-The purple VPN curve combines VPN download and upload traffic, so it remains visible when only one direction is active. In full-tunnel mode, VBeep falls back to physical-link throughput if the VPN tool does not maintain reliable `utun` counters. The green curve uses `nettop` to attribute bytes by process, connection, and interface while excluding VPN network-extension traffic and VBeep's own probes. If `nettop` is unavailable, VBeep falls back to `max(physical-link throughput - VPN throughput, 0)`.
+The purple VPN curve combines VPN download and upload traffic, so it remains visible when only one direction is active. In full-tunnel mode, VBeep falls back to physical-link throughput if the VPN tool does not maintain reliable `utun` counters. The green Direct curve uses `nettop` to attribute bytes by process, connection, and interface while excluding VPN network-extension traffic and VBeep's own probes. If `nettop` is unavailable, VBeep falls back to `max(physical-link throughput - VPN throughput, 0)`.
 
 ## Features
 
@@ -29,7 +29,7 @@ The purple VPN curve combines VPN download and upload traffic, so it remains vis
 - Allows manual VPN interface selection in Settings
 - Supports launch at login from Settings
 - Interface supports System, English, and Simplified Chinese
-- Throughput chart uses purple for total VPN throughput, orange for current upload, and green for connection-attributed non-VPN throughput
+- Throughput chart uses purple for total VPN throughput, orange for current upload, and green for connection-attributed Direct throughput
 - Uses no analytics, telemetry, or third-party runtime dependencies
 
 ## Requirements
