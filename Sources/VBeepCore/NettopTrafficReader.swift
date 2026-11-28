@@ -150,7 +150,7 @@ public final class NettopTrafficReader {
         let process = Process()
         let output = Pipe()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/nettop")
-        process.arguments = ["-L", "1", "-n", "-x"]
+        process.arguments = ["-c", "-L", "1", "-n", "-x"]
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
         process.environment = ProcessInfo.processInfo.environment.merging(

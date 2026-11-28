@@ -15,6 +15,8 @@ final class NetworkMonitor: ObservableObject {
     @Published private(set) var sample = NetworkSample.empty
     @Published private(set) var history: [ThroughputPoint] = []
 
+    var onStatusSample: ((NetworkSample) -> Void)?
+
     private let sampler = NetworkSampler()
     private let publicInternetProbe = PublicInternetProbe()
     private let queue = DispatchQueue(label: "com.vbeep.network-monitor", qos: .utility)
@@ -25,6 +27,9 @@ final class NetworkMonitor: ObservableObject {
     private var probeStartedWhileIdle = false
     private var suppressProbeTrafficUntil = Date.distantPast
     private var lastNetworkSignature: String?
+    private var latestSample = NetworkSample.empty
+    private var dashboardVisible = false
+    private var lastUIUpdateDate = Date.distantPast
 
     init() {
         start()
@@ -55,6 +60,16 @@ final class NetworkMonitor: ObservableObject {
     func forceRefresh() {
         queue.async { [weak self] in
             self?.collectSample()
+        }
+    }
+
+    func setDashboardVisible(_ visible: Bool) {
+        dashboardVisible = visible
+        lastUIUpdateDate = .distantPast
+        if visible {
+            sample = latestSample
+        } else {
+            history.removeAll()
         }
     }
 
@@ -125,6 +140,16 @@ final class NetworkMonitor: ObservableObject {
     }
 
     private func apply(_ nextSample: NetworkSample) {
+        latestSample = nextSample
+        onStatusSample?(nextSample)
+
+        guard dashboardVisible else {
+            return
+        }
+        guard nextSample.timestamp.timeIntervalSince(lastUIUpdateDate) >= 1 else {
+            return
+        }
+        lastUIUpdateDate = nextSample.timestamp
         sample = nextSample
         history.append(
             ThroughputPoint(
@@ -136,9 +161,9 @@ final class NetworkMonitor: ObservableObject {
             )
         )
 
-        // Keep one minute of samples at the normal 0.5-second cadence.
-        if history.count > 120 {
-            history.removeFirst(history.count - 120)
+        // Keep one minute of samples at the normal 1-second UI cadence.
+        if history.count > 60 {
+            history.removeFirst(history.count - 60)
         }
     }
 }

@@ -14,6 +14,8 @@ Click the menu bar icon to view real-time download and upload speeds, a one-minu
 
 The purple VPN curve combines VPN download and upload traffic, so it remains visible when only one direction is active. In full-tunnel mode, VBeep falls back to physical-link throughput if the VPN tool does not maintain reliable `utun` counters. The green Direct curve uses `nettop` to attribute bytes by process, connection, and interface while excluding VPN network-extension traffic and VBeep's own probes. If `nettop` is unavailable, VBeep falls back to `max(physical-link throughput - VPN throughput, 0)`.
 
+`nettop` runs in low-CPU mode and refreshes every 5 seconds. Chart history and SwiftUI state publication stop while the popover is closed. While it is visible, speed cards and chart history update once per second, while the menu-bar status still samples every 0.5 seconds.
+
 ## Features
 
 - Reads interface byte counters directly without packet capture or administrator privileges

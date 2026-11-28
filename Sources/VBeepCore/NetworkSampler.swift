@@ -16,7 +16,7 @@ public final class NetworkSampler {
     public init(
         routeRefreshInterval: TimeInterval = 5,
         physicalLinkRefreshInterval: TimeInterval = 3,
-        attributedTrafficRefreshInterval: TimeInterval = 3
+        attributedTrafficRefreshInterval: TimeInterval = 5
     ) {
         self.routeRefreshInterval = routeRefreshInterval
         self.physicalLinkRefreshInterval = physicalLinkRefreshInterval

@@ -4,8 +4,9 @@ import SwiftUI
 import VBeepCore
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let monitor = NetworkMonitor()
+    private var latestSample = NetworkSample.empty
     private var statusItem: NSStatusItem?
     private var popover: NSPopover?
     private var preferencesWindow: NSWindow?
@@ -58,17 +59,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let popover = NSPopover()
         popover.behavior = .transient
         popover.animates = true
+        popover.delegate = self
         popover.contentViewController = NSHostingController(rootView: rootView)
         self.popover = popover
     }
 
     private func observeNetwork() {
-        monitor.$sample
-            .receive(on: RunLoop.main)
-            .sink { [weak self] sample in
-                self?.sampleDidChange(sample)
-            }
-            .store(in: &cancellables)
+        monitor.onStatusSample = { [weak self] sample in
+            self?.sampleDidChange(sample)
+        }
 
         NotificationCenter.default.publisher(
             for: UserDefaults.didChangeNotification
@@ -81,6 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func sampleDidChange(_ sample: NetworkSample) {
+        latestSample = sample
         updateStatusIcon(force: true)
         updatePulseTimer(for: sample)
         statusItem?.button?.toolTip = tooltip(for: sample)
@@ -118,7 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        let sample = monitor.sample
+        let sample = latestSample
         let shouldAnimate = sample.hasVPNTraffic(
             threshold: MenuBarLampRenderer.trafficThreshold
         )
@@ -175,7 +175,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             "VBeep 设置",
             "VBeep Settings"
         )
-        sampleDidChange(monitor.sample)
+        sampleDidChange(latestSample)
     }
 
     @objc private func togglePopover() {
@@ -188,9 +188,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
+        monitor.setDashboardVisible(true)
         monitor.forceRefresh()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        monitor.setDashboardVisible(false)
     }
 
     private func openPreferences() {
