@@ -175,6 +175,24 @@ do {
         "系统代理聚合文本"
     )
 
+    let pacConfigurations = SystemProxyReader.parse([
+        "ProxyAutoConfigEnable": 1,
+        "ProxyAutoConfigURLString": "http://127.0.0.1:1082/proxy.pac"
+    ])
+    try expectEqual(pacConfigurations.count, 1, "PAC 自动代理脚本")
+    try expectEqual(pacConfigurations[0].protocolType, .pac, "PAC 代理类型")
+    try expectEqual(
+        ProxyConfiguration.summary(for: pacConfigurations),
+        "PAC http://127.0.0.1:1082/proxy.pac",
+        "PAC 地址显示"
+    )
+
+    let wpadConfigurations = SystemProxyReader.parse([
+        "ProxyAutoDiscoveryEnable": 1
+    ])
+    try expectEqual(wpadConfigurations.count, 1, "WPAD 自动发现")
+    try expectEqual(wpadConfigurations[0].host, "WPAD", "WPAD 标识")
+
     let proxyDetection = NetworkDetector.applyingProxy(
         proxyConfigurations,
         to: direct

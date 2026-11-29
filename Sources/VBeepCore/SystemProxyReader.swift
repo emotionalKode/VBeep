@@ -5,6 +5,7 @@ public enum ProxyProtocol: String, CaseIterable, Equatable, Sendable {
     case http
     case https
     case socks
+    case pac
 }
 
 public struct ProxyConfiguration: Equatable, Hashable, Sendable {
@@ -19,7 +20,10 @@ public struct ProxyConfiguration: Equatable, Hashable, Sendable {
     }
 
     public var displayName: String {
-        "\(protocolType.rawValue.uppercased()) \(host):\(port)"
+        if protocolType == .pac {
+            return "PAC \(host)"
+        }
+        return "\(protocolType.rawValue.uppercased()) \(host):\(port)"
     }
 
     public static func protocolSummary(
@@ -29,7 +33,7 @@ public struct ProxyConfiguration: Equatable, Hashable, Sendable {
         var protocolsByEndpoint: [String: [ProxyProtocol]] = [:]
 
         for configuration in configurations {
-            let endpoint = "\(configuration.host):\(configuration.port)"
+            let endpoint = endpointKey(for: configuration)
             if protocolsByEndpoint[endpoint] == nil {
                 endpoints.append(endpoint)
             }
@@ -58,7 +62,7 @@ public struct ProxyConfiguration: Equatable, Hashable, Sendable {
         var protocolsByEndpoint: [String: [ProxyProtocol]] = [:]
 
         for configuration in configurations {
-            let endpoint = "\(configuration.host):\(configuration.port)"
+            let endpoint = endpointKey(for: configuration)
             if protocolsByEndpoint[endpoint] == nil {
                 endpoints.append(endpoint)
             }
@@ -80,6 +84,15 @@ public struct ProxyConfiguration: Equatable, Hashable, Sendable {
         }
         .joined(separator: " · ")
     }
+
+    private static func endpointKey(
+        for configuration: ProxyConfiguration
+    ) -> String {
+        if configuration.protocolType == .pac {
+            return configuration.host
+        }
+        return "\(configuration.host):\(configuration.port)"
+    }
 }
 
 public enum SystemProxyReader {
@@ -93,6 +106,10 @@ public enum SystemProxyReader {
     public static func parse(_ properties: [String: Any]) -> [ProxyConfiguration] {
         var configurations: [ProxyConfiguration] = []
 
+        appendPACProxy(
+            properties: properties,
+            to: &configurations
+        )
         appendProxy(
             enabledKey: "HTTPEnable",
             hostKey: "HTTPProxy",
@@ -119,6 +136,34 @@ public enum SystemProxyReader {
         )
 
         return configurations
+    }
+
+    private static func appendPACProxy(
+        properties: [String: Any],
+        to configurations: inout [ProxyConfiguration]
+    ) {
+        if boolValue(properties["ProxyAutoConfigEnable"]),
+           let url = properties["ProxyAutoConfigURLString"] as? String,
+           !url.isEmpty {
+            configurations.append(
+                ProxyConfiguration(
+                    protocolType: .pac,
+                    host: url,
+                    port: 0
+                )
+            )
+            return
+        }
+
+        if boolValue(properties["ProxyAutoDiscoveryEnable"]) {
+            configurations.append(
+                ProxyConfiguration(
+                    protocolType: .pac,
+                    host: "WPAD",
+                    port: 0
+                )
+            )
+        }
     }
 
     private static func appendProxy(
