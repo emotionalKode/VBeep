@@ -174,6 +174,28 @@ public enum NetworkDetector {
         )
     }
 
+    public static func applyingProxy(
+        _ configurations: [ProxyConfiguration],
+        to detection: DetectionResult
+    ) -> DetectionResult {
+        guard detection.pathKind == .direct,
+              !configurations.isEmpty else {
+            return detection
+        }
+
+        let summary = ProxyConfiguration.summary(for: configurations)
+        return DetectionResult(
+            pathKind: .proxy,
+            activeInterface: detection.activeInterface,
+            physicalInterface: detection.physicalInterface,
+            reason: L10n.text(
+                "流量经系统代理 \(summary)",
+                "Traffic uses system proxy \(summary)"
+            ),
+            vpnRouteScope: .proxy
+        )
+    }
+
     public static func physicalInterfaceCandidates(
         interfaces: [InterfaceReading],
         routes: RoutingTable

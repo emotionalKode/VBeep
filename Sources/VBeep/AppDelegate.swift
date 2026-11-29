@@ -98,8 +98,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     private func tooltip(for sample: NetworkSample) -> String {
-        let interface = sample.activeInterface
-            ?? L10n.text("无接口", "No interface")
+        let interface: String
+        if sample.pathKind == .proxy,
+           let proxy = sample.proxyConfigurations.first {
+            interface = proxy.displayName
+        } else {
+            interface = sample.activeInterface
+                ?? L10n.text("无接口", "No interface")
+        }
         let status: String
         if sample.pathKind == .vpn {
             status = sample.hasVPNTraffic(
@@ -107,6 +113,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             )
                 ? L10n.text("VPN · 传输中", "VPN · Active")
                 : L10n.text("VPN · 空闲", "VPN · Idle")
+        } else if sample.pathKind == .proxy {
+            status = sample.hasVPNTraffic(
+                threshold: NetworkTrafficPolicy.trafficThreshold
+            )
+                ? L10n.text("代理 · 传输中", "Proxy · Active")
+                : L10n.text("代理 · 空闲", "Proxy · Idle")
         } else {
             status = sample.pathKind.displayName
         }

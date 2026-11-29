@@ -4,6 +4,7 @@ public enum NetworkPathKind: String, CaseIterable, Sendable {
     case offline
     case direct
     case vpn
+    case proxy
 
     public var displayName: String {
         switch self {
@@ -13,6 +14,8 @@ public enum NetworkPathKind: String, CaseIterable, Sendable {
             return L10n.text("直连", "Direct")
         case .vpn:
             return "VPN"
+        case .proxy:
+            return L10n.text("代理", "Proxy")
         }
     }
 }
@@ -35,6 +38,7 @@ public enum VPNRouteScope: String, Equatable, Sendable {
     case fullTunnel
     case splitTunnel
     case manual
+    case proxy
 }
 
 public struct DetectionSettings: Equatable, Sendable {
@@ -155,6 +159,7 @@ public struct NetworkSample: Sendable {
     public let physicalBytesPerSecond: Double
     public let vpnBytesPerSecond: Double
     public let nonVPNBytesPerSecond: Double
+    public let proxyConfigurations: [ProxyConfiguration]
 
     public init(
         timestamp: Date,
@@ -170,7 +175,8 @@ public struct NetworkSample: Sendable {
         publicInternetState: PublicInternetState = .checking,
         physicalBytesPerSecond: Double = 0,
         vpnBytesPerSecond: Double? = nil,
-        nonVPNBytesPerSecond: Double? = nil
+        nonVPNBytesPerSecond: Double? = nil,
+        proxyConfigurations: [ProxyConfiguration] = []
     ) {
         self.timestamp = timestamp
         self.pathKind = pathKind
@@ -185,12 +191,15 @@ public struct NetworkSample: Sendable {
         self.publicInternetState = publicInternetState
         self.physicalBytesPerSecond = physicalBytesPerSecond
         self.vpnBytesPerSecond = vpnBytesPerSecond
-            ?? (pathKind == .vpn ? downloadBytesPerSecond + uploadBytesPerSecond : 0)
+            ?? ((pathKind == .vpn || pathKind == .proxy)
+                ? downloadBytesPerSecond + uploadBytesPerSecond
+                : 0)
         self.nonVPNBytesPerSecond = nonVPNBytesPerSecond
             ?? max(
                 physicalBytesPerSecond - self.vpnBytesPerSecond,
                 0
             )
+        self.proxyConfigurations = proxyConfigurations
     }
 
     public var totalBytesPerSecond: Double {
@@ -202,7 +211,12 @@ public struct NetworkSample: Sendable {
     }
 
     public func hasVPNTraffic(threshold: Double) -> Bool {
-        pathKind == .vpn && vpnBytesPerSecond > threshold
+        hasTunnelTraffic(threshold: threshold)
+    }
+
+    public func hasTunnelTraffic(threshold: Double) -> Bool {
+        (pathKind == .vpn || pathKind == .proxy)
+            && vpnBytesPerSecond > threshold
     }
 
     public func confirmingPublicInternet(
@@ -239,7 +253,8 @@ public struct NetworkSample: Sendable {
             publicInternetState: state,
             physicalBytesPerSecond: 0,
             vpnBytesPerSecond: 0,
-            nonVPNBytesPerSecond: 0
+            nonVPNBytesPerSecond: 0,
+            proxyConfigurations: proxyConfigurations
         )
     }
 
@@ -258,7 +273,8 @@ public struct NetworkSample: Sendable {
             publicInternetState: publicInternetState,
             physicalBytesPerSecond: 0,
             vpnBytesPerSecond: 0,
-            nonVPNBytesPerSecond: 0
+            nonVPNBytesPerSecond: 0,
+            proxyConfigurations: proxyConfigurations
         )
     }
 
@@ -279,7 +295,8 @@ public struct NetworkSample: Sendable {
             publicInternetState: state,
             physicalBytesPerSecond: physicalBytesPerSecond,
             vpnBytesPerSecond: vpnBytesPerSecond,
-            nonVPNBytesPerSecond: nonVPNBytesPerSecond
+            nonVPNBytesPerSecond: nonVPNBytesPerSecond,
+            proxyConfigurations: proxyConfigurations
         )
     }
 

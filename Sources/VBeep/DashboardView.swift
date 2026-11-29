@@ -30,7 +30,7 @@ struct DashboardView: View {
                     .fill(.primary.opacity(0.06))
                     .frame(width: 34, height: 34)
 
-                if sample.pathKind == .vpn {
+                if sample.pathKind == .vpn || sample.pathKind == .proxy {
                     Circle()
                         .stroke(
                             Color(red: 0.76, green: 0.36, blue: 0.98),
@@ -63,7 +63,7 @@ struct DashboardView: View {
 
             Spacer()
 
-            Text(sample.activeInterface ?? "—")
+            Text(interfaceLabel)
                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 8)
@@ -78,7 +78,9 @@ struct DashboardView: View {
                 symbol: "arrow.down",
                 label: L10n.text("下载", "Download"),
                 value: Formatting.rate(sample.downloadBytesPerSecond),
-                color: sample.pathKind == .vpn ? accentColor : .green
+                color: sample.pathKind == .vpn || sample.pathKind == .proxy
+                    ? accentColor
+                    : .green
             )
             SpeedCard(
                 symbol: "arrow.up",
@@ -135,11 +137,30 @@ struct DashboardView: View {
                     ),
                     systemImage: "lock.shield"
                 )
+            } else if sample.pathKind == .proxy,
+                      let physicalInterface = sample.physicalInterface {
+                Label(
+                    L10n.text(
+                        "物理链路 \(physicalInterface)",
+                        "Physical link \(physicalInterface)"
+                    ),
+                    systemImage: "network"
+                )
             } else if !sample.defaultInterfaces.isEmpty {
                 Label(
                     L10n.text(
                         "默认路由：\(sample.defaultInterfaces.joined(separator: ", "))",
                         "Default routes: \(sample.defaultInterfaces.joined(separator: ", "))"
+                    ),
+                    systemImage: "arrow.triangle.branch"
+                )
+            }
+
+            if !sample.proxyConfigurations.isEmpty {
+                Label(
+                    L10n.text(
+                        "系统代理：\(proxySummary)",
+                        "System proxy: \(proxySummary)"
                     ),
                     systemImage: "arrow.triangle.branch"
                 )
@@ -188,6 +209,8 @@ struct DashboardView: View {
             return .green
         case .vpn:
             return Color(red: 0.76, green: 0.36, blue: 0.98)
+        case .proxy:
+            return Color(red: 0.76, green: 0.36, blue: 0.98)
         }
     }
 
@@ -196,8 +219,13 @@ struct DashboardView: View {
     }
 
     private var statusLabel: String {
-        guard sample.pathKind == .vpn else {
+        guard sample.pathKind == .vpn || sample.pathKind == .proxy else {
             return sample.pathKind.displayName
+        }
+        if sample.pathKind == .proxy {
+            return hasVPNTraffic
+                ? L10n.text("代理 · 传输中", "Proxy · Active")
+                : L10n.text("代理 · 空闲", "Proxy · Idle")
         }
         return hasVPNTraffic
             ? L10n.text("VPN · 传输中", "VPN · Active")
@@ -212,12 +240,17 @@ struct DashboardView: View {
                 "Checking public internet"
             )
         case .reachable:
-            if sample.pathKind == .vpn {
+            if sample.pathKind == .vpn || sample.pathKind == .proxy {
                 switch sample.vpnRouteScope {
                 case .fullTunnel:
                     return L10n.text(
                         "公网可达 · 经 VPN 路径",
                         "Internet reachable · Via VPN"
+                    )
+                case .proxy:
+                    return L10n.text(
+                        "公网可达 · 经系统代理",
+                        "Internet reachable · Via system proxy"
                     )
                 case .splitTunnel, .manual, .none:
                     return L10n.text(
@@ -230,6 +263,20 @@ struct DashboardView: View {
         case .unreachable:
             return L10n.text("公网不可达", "Internet unreachable")
         }
+    }
+
+    private var interfaceLabel: String {
+        if sample.pathKind == .proxy,
+           !sample.proxyConfigurations.isEmpty {
+            return ProxyConfiguration.protocolSummary(
+                for: sample.proxyConfigurations
+            )
+        }
+        return sample.activeInterface ?? "—"
+    }
+
+    private var proxySummary: String {
+        ProxyConfiguration.summary(for: sample.proxyConfigurations)
     }
 }
 

@@ -63,8 +63,8 @@ struct PreferencesView: View {
                     .foregroundStyle(.secondary)
             } else {
                 Text(L10n.text(
-                    "自动模式会检查默认路由，以及带有效 IP 地址和路由的 utun、ppp、ipsec、wg 接口。通用 tun/tap 需要手动选择。",
-                    "Automatic mode checks the default route and utun, ppp, ipsec, or wg interfaces with usable addresses and routes. Select generic tun/tap interfaces manually."
+                    "自动模式会检查默认路由、VPN 接口以及系统 HTTP/HTTPS/SOCKS 代理。通用 tun/tap 需要手动选择。",
+                    "Automatic mode checks the default route, VPN interfaces, and system HTTP/HTTPS/SOCKS proxies. Select generic tun/tap interfaces manually."
                 ))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)

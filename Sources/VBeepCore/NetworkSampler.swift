@@ -3,6 +3,8 @@ import Foundation
 public final class NetworkSampler {
     private var cachedRoutes = RoutingTable()
     private var routeRefreshDate = Date.distantPast
+    private var proxyConfigurations: [ProxyConfiguration] = []
+    private var proxyRefreshDate = Date.distantPast
     private var physicalLinkCache: [String: (checkedAt: Date, reading: PhysicalLinkReading?)] = [:]
     private var previousDate: Date?
     private var previousCounters: [String: (received: UInt64, sent: UInt64)] = [:]
@@ -12,15 +14,18 @@ public final class NetworkSampler {
     private let routeRefreshInterval: TimeInterval
     private let physicalLinkRefreshInterval: TimeInterval
     private let attributedTrafficRefreshInterval: TimeInterval
+    private let proxyRefreshInterval: TimeInterval
 
     public init(
         routeRefreshInterval: TimeInterval = 5,
         physicalLinkRefreshInterval: TimeInterval = 3,
-        attributedTrafficRefreshInterval: TimeInterval = 5
+        attributedTrafficRefreshInterval: TimeInterval = 5,
+        proxyRefreshInterval: TimeInterval = 5
     ) {
         self.routeRefreshInterval = routeRefreshInterval
         self.physicalLinkRefreshInterval = physicalLinkRefreshInterval
         self.attributedTrafficRefreshInterval = attributedTrafficRefreshInterval
+        self.proxyRefreshInterval = proxyRefreshInterval
     }
 
     public func sample(
@@ -36,10 +41,20 @@ public final class NetworkSampler {
             routeRefreshDate = date
         }
 
+        if proxyRefreshDate == .distantPast
+            || date.timeIntervalSince(proxyRefreshDate) >= proxyRefreshInterval {
+            proxyConfigurations = SystemProxyReader.read()
+            proxyRefreshDate = date
+        }
+
         var detection = NetworkDetector.detect(
             interfaces: interfaces,
             routes: cachedRoutes,
             settings: settings
+        )
+        detection = NetworkDetector.applyingProxy(
+            proxyConfigurations,
+            to: detection
         )
 
         if detection.pathKind != .offline {
@@ -91,6 +106,9 @@ public final class NetworkSampler {
                 && physicalTotal > 0
                 ? physicalRates
                 : activeRates
+        } else if detection.pathKind == .proxy {
+            vpnTotal = physicalTotal
+            displayedActiveRates = physicalRates
         } else {
             vpnTotal = 0
             displayedActiveRates = activeRates
@@ -127,7 +145,8 @@ public final class NetworkSampler {
             vpnRouteScope: detection.vpnRouteScope,
             physicalBytesPerSecond: physicalTotal,
             vpnBytesPerSecond: vpnTotal,
-            nonVPNBytesPerSecond: nonVPNTotal
+            nonVPNBytesPerSecond: nonVPNTotal,
+            proxyConfigurations: proxyConfigurations
         )
     }
 

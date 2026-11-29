@@ -24,6 +24,7 @@ VBeep 是一个原生 macOS 菜单栏网络状态灯：
 - 使用 64 位接口计数器，并区分正常回绕与接口重建
 - 同时解析 IPv4/IPv6 路由表
 - 自动识别全隧道 VPN 和带有效地址/路由的分隧道 VPN
+- 自动识别系统 HTTP、HTTPS 和 SOCKS 代理
 - 支持 `utun`、`ppp`、`ipsec`、`tun`、`tap`、`wg`
 - 自动模式排除通用 `tun`/`tap`，避免误认 Docker 或虚拟机网络；需要时可在设置中手动指定
 - 自动忽略只有链路本地地址的 macOS 常驻 `utun`
@@ -56,6 +57,8 @@ VBeep 是一个原生 macOS 菜单栏网络状态灯：
 - `https://www.cloudflare.com/cdn-cgi/trace`（回退校验）
 
 如果网络环境禁止访问这些地址，VBeep 会将其判定为公网不可达。VPN 连接、Wi‑Fi 和运营商网络必须能够正常完成 HTTPS 校验。
+
+系统代理通过 macOS `SystemConfiguration` 读取。支持启用的 HTTP、HTTPS 和 SOCKS 系统代理；PAC 自动代理脚本尚未支持。
 
 ### 从源码构建
 
@@ -98,11 +101,14 @@ swift run --disable-sandbox VBeepCoreChecks
 
 1. 默认路由是否经过 VPN 类型接口
 2. 是否存在带有效 IP 地址和路由的 VPN 类型接口
-3. 否则使用物理默认接口作为直连路径
+3. 是否启用了系统 HTTP、HTTPS 或 SOCKS 代理
+4. 否则使用物理默认接口作为直连路径
 
 如果同时有直连和分隧道流量，VBeep 会在公网可达且检测到 VPN 时显示绿紫组合灯，并优先展示 VPN 接口的吞吐。需要监控特定隧道时，打开“设置”切换到“指定接口”。
 
 VPN 应用的接口名不是固定值。`utun0`、`utun1` 等通常由 macOS 自身占用，因此 VBeep 不会仅凭接口存在就判定为 VPN。
+
+系统代理存在但没有 VPN 隧道时，VBeep 显示“代理”路径并使用绿紫灯；面板会同时列出代理协议、地址和端口。VPN 与系统代理同时存在时优先显示 VPN 路径。
 
 分隧道模式下，公网探测可能经由直连网络，因此面板会显示“VPN 出口未验证”。紫灯表示检测到了 VPN 路径和吞吐，不等同于 VPN 服务器健康检查。
 

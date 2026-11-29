@@ -158,6 +158,30 @@ do {
     try expectEqual(direct.pathKind, .direct, "忽略空闲 utun")
     try expectEqual(direct.activeInterface, "en1", "直连接口")
 
+    let proxyConfigurations = SystemProxyReader.parse([
+        "HTTPEnable": 1,
+        "HTTPProxy": "127.0.0.1",
+        "HTTPPort": 1082,
+        "SOCKSEnable": 1,
+        "SOCKSProxy": "127.0.0.1",
+        "SOCKSPort": 1080
+    ])
+    try expectEqual(proxyConfigurations.count, 2, "HTTP 与 SOCKS 系统代理")
+    try expectEqual(proxyConfigurations[0].protocolType, .http, "HTTP 代理类型")
+    try expectEqual(proxyConfigurations[1].protocolType, .socks, "SOCKS 代理类型")
+    try expectEqual(
+        ProxyConfiguration.summary(for: proxyConfigurations),
+        "HTTP 127.0.0.1:1082 · SOCKS 127.0.0.1:1080",
+        "系统代理聚合文本"
+    )
+
+    let proxyDetection = NetworkDetector.applyingProxy(
+        proxyConfigurations,
+        to: direct
+    )
+    try expectEqual(proxyDetection.pathKind, .proxy, "系统代理路径")
+    try expectEqual(proxyDetection.vpnRouteScope, .proxy, "系统代理范围")
+
     let splitInterfaces = [
         interface("en1", address: "192.168.5.34"),
         interface("utun5", address: "10.8.0.2")
@@ -409,6 +433,29 @@ do {
         "非 VPN 估算应使用物理吞吐减 VPN 吞吐"
     )
 
+    let proxySample = NetworkSample(
+        timestamp: Date(),
+        pathKind: .proxy,
+        activeInterface: "en1",
+        physicalInterface: "en1",
+        reason: "test",
+        downloadBytesPerSecond: 600,
+        uploadBytesPerSecond: 400,
+        interfaces: [],
+        defaultInterfaces: ["en1"],
+        vpnRouteScope: .proxy,
+        proxyConfigurations: proxyConfigurations
+    )
+    try expect(
+        proxySample.hasTunnelTraffic(threshold: 0),
+        "系统代理有吞吐时应启用隧道灯脉冲"
+    )
+    try expectEqual(
+        proxySample.proxyConfigurations.count,
+        2,
+        "代理配置应保留在样本中"
+    )
+
     let nettopCSV = """
     time,,interface,state,bytes_in,bytes_out
     12:00:00.000000,ExampleApp.123,,,0,0
@@ -448,6 +495,13 @@ do {
     )
 
     if CommandLine.arguments.contains("--live") {
+        let proxies = SystemProxyReader.read()
+        print(
+            "System proxies: "
+                + (proxies.isEmpty
+                    ? "none"
+                    : proxies.map(\.displayName).joined(separator: " / "))
+        )
         let sampler = NetworkSampler(routeRefreshInterval: 0.1)
         _ = sampler.sample(settings: DetectionSettings())
         Thread.sleep(forTimeInterval: 0.6)

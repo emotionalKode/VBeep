@@ -24,6 +24,7 @@ The menu-bar lamp uses `CAShapeLayer` and Core Animation, with the pulse rendere
 - Uses 64-bit interface counters and distinguishes normal rollover from interface recreation
 - Parses both IPv4 and IPv6 routing tables
 - Automatically detects full-tunnel and split-tunnel VPN connections
+- Automatically detects system HTTP, HTTPS, and SOCKS proxies
 - Supports `utun`, `ppp`, `ipsec`, `tun`, `tap`, and `wg` interfaces
 - Automatic mode excludes generic `tun`/`tap` devices to avoid mistaking Docker or virtual-machine networks for VPNs; they remain manually selectable
 - Ignores idle macOS `utun` interfaces that only have link-local addresses
@@ -56,6 +57,8 @@ VBeep uses the system-provided `/usr/sbin/netstat` and `/usr/sbin/ipconfig` comm
 - `https://www.cloudflare.com/cdn-cgi/trace` (fallback check)
 
 If a network blocks these endpoints, VBeep will report the public internet as unreachable. The VPN connection, Wi-Fi network, and operator network must be able to complete the HTTPS checks successfully.
+
+System proxy settings are read through macOS `SystemConfiguration`. Enabled HTTP, HTTPS, and SOCKS proxies are supported; PAC automatic proxy scripts are not yet supported.
 
 ### Building from source
 
@@ -98,11 +101,14 @@ Automatic mode checks the following conditions in order:
 
 1. Whether the default route uses a VPN-type interface
 2. Whether a VPN-type interface has a usable IP address and active routes
-3. Otherwise, whether a physical default interface can be used for a direct connection
+3. Whether an HTTP, HTTPS, or SOCKS system proxy is enabled
+4. Whether a physical default interface can be used for a direct connection
 
 When direct and split-tunnel traffic exist together, VBeep displays the green-and-purple lamp when the public internet is reachable and a VPN is detected, and prioritizes throughput from the VPN interface. To monitor a specific tunnel, open Settings and select its interface manually.
 
 VPN interface names are not fixed. Interfaces such as `utun0` and `utun1` are commonly used by macOS itself, so VBeep does not treat an interface as a VPN solely because it exists.
+
+When a system proxy is active without a VPN tunnel, VBeep reports a Proxy path and uses the green-and-purple lamp. The popover lists proxy protocols, hosts, and ports. VPN takes precedence when both VPN and proxy settings are active.
 
 In split-tunnel mode, the internet check may use the direct path, so the panel reports “VPN exit unverified.” The purple ring means VBeep detected a VPN path and throughput; it is not a VPN server health check.
 

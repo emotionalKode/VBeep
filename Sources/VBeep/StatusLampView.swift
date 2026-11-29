@@ -79,6 +79,8 @@ final class StatusLampView: NSView {
             nextMode = .direct
         case .vpn:
             nextMode = hasVPNTraffic ? .vpnActive : .vpnIdle
+        case .proxy:
+            nextMode = hasVPNTraffic ? .vpnActive : .vpnIdle
         }
 
         let nextBand = nextMode == .vpnActive
