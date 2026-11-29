@@ -65,7 +65,9 @@ VBeep 是一个原生 macOS 菜单栏网络状态灯：
 
 系统代理通过 macOS `SystemConfiguration` 读取。支持启用的 HTTP、HTTPS、SOCKS、PAC URL 和 WPAD 自动发现；VBeep 只检测 PAC 状态，实际代理选择由 macOS 执行。
 
-手动升级通过 `https://api.github.com/repos/emotionalKode/VBeep/releases/latest` 查询最新公开 Release。升级器兼容独立的 `.sha256` 资产，并在该资产暂不可用时使用 GitHub API 提供的 SHA-256 摘要。仅当 VBeep.app 位于“应用程序”中时，才允许下载、校验并替换当前版本；整个过程只在点击“检查最新版本并升级”后执行。
+手动升级通过 `https://api.github.com/repos/emotionalKode/VBeep/releases/latest` 查询最新公开 Release。升级器兼容独立的 `.sha256` 资产，并在该资产暂不可用时使用 GitHub API 提供的 SHA-256 摘要。替换前会结束其他遗留的 VBeep 进程，在“应用程序”内暂存并验证新包，再执行同卷替换。仅当 VBeep.app 位于“应用程序”中时，才允许下载、校验并替换当前版本；整个过程只在点击“检查最新版本并升级”后执行。
+
+如果后台安装失败，设置页会显示原因。详细日志位于 `~/Library/Logs/VBeepUpdater.log`。
 
 ### 安装 GitHub Release
 
@@ -76,7 +78,7 @@ VBeep 是一个原生 macOS 菜单栏网络状态灯：
 发布包同时提供 SHA-256 校验文件。校验命令：
 
 ```sh
-shasum -a 256 -c VBeep-1.6.2-macOS-arm64.sha256
+shasum -a 256 -c VBeep-1.6.3-macOS-arm64.sha256
 ```
 
 ### 从源码构建

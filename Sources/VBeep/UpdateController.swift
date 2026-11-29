@@ -50,6 +50,7 @@ final class UpdateController: ObservableObject {
         configuration.timeoutIntervalForRequest = 15
         configuration.timeoutIntervalForResource = 300
         session = URLSession(configuration: configuration)
+        loadPreviousUpdateFailure()
     }
 
     deinit {
@@ -156,7 +157,7 @@ final class UpdateController: ObservableObject {
                 archive: downloadedArchive,
                 into: workDirectory
             )
-            try validateDownloadedApp(
+            let downloadedBuild = try validateDownloadedApp(
                 sourceApp,
                 expectedVersion: latestVersion,
                 minimumBuild: local.build
@@ -164,7 +165,9 @@ final class UpdateController: ObservableObject {
             try launchInstaller(
                 sourceApp: sourceApp,
                 destination: destination,
-                workDirectory: workDirectory
+                workDirectory: workDirectory,
+                expectedVersion: latestVersion,
+                expectedBuild: downloadedBuild
             )
 
             phase = .installing
@@ -307,7 +310,7 @@ final class UpdateController: ObservableObject {
         _ appURL: URL,
         expectedVersion: AppVersion,
         minimumBuild: Int
-    ) throws {
+    ) throws -> Int {
         guard let bundle = Bundle(url: appURL),
               let bundleIdentifier = bundle.bundleIdentifier,
               bundleIdentifier == Bundle.main.bundleIdentifier,
@@ -341,6 +344,7 @@ final class UpdateController: ObservableObject {
         } catch {
             throw UpdateFailure.invalidSignature
         }
+        return build
     }
 
     private func localAppInformation() throws -> (
@@ -430,12 +434,32 @@ final class UpdateController: ObservableObject {
     private func launchInstaller(
         sourceApp: URL,
         destination: URL,
-        workDirectory: URL
+        workDirectory: URL,
+        expectedVersion: AppVersion,
+        expectedBuild: Int
     ) throws {
         let scriptURL = workDirectory.appendingPathComponent("install.zsh")
-        let backupURL = workDirectory.appendingPathComponent(
-            "Previous-VBeep.app",
+        let updateToken = UUID().uuidString
+        let destinationDirectory = destination.deletingLastPathComponent()
+        let stagingURL = destinationDirectory.appendingPathComponent(
+            ".VBeep.update-\(updateToken).app",
             isDirectory: true
+        )
+        let backupURL = destinationDirectory.appendingPathComponent(
+            ".VBeep.previous-\(updateToken).app",
+            isDirectory: true
+        )
+        let logDirectory = FileManager.default.urls(
+            for: .libraryDirectory,
+            in: .userDomainMask
+        )[0].appendingPathComponent("Logs", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: logDirectory,
+            withIntermediateDirectories: true
+        )
+        let logURL = logDirectory.appendingPathComponent(
+            "VBeepUpdater.log",
+            isDirectory: false
         )
         let script = """
         #!/bin/zsh
@@ -449,10 +473,34 @@ final class UpdateController: ObservableObject {
         expected_id="$6"
         expected_version="$7"
         expected_build="$8"
-        log_file="$workdir/updater.log"
+        staging="$9"
+        log_file="${10}"
+        failure_file="${log_file:h}/VBeepUpdateFailure.txt"
 
+        /bin/mkdir -p "${log_file:h}"
         exec >>"$log_file" 2>&1
         print "$(date -u '+%Y-%m-%dT%H:%M:%SZ') updater started"
+        print "target=$target"
+        print "source=$source"
+        print "expected=$expected_version ($expected_build)"
+
+        write_failure() {
+            print "$(date -u '+%Y-%m-%dT%H:%M:%SZ') failure: $1"
+            print "$1" >"$failure_file"
+        }
+
+        restore_previous() {
+            write_failure "$1"
+            /bin/rm -rf "$staging"
+            if [[ "${moved_old:-0}" -eq 1 ]]; then
+                /bin/rm -rf "$target"
+                if [[ -d "$backup" ]]; then
+                    /bin/mv "$backup" "$target" || print "failed to restore backup"
+                fi
+            fi
+            /usr/bin/open -n "$target" 2>/dev/null || true
+            exit 1
+        }
 
         for _ in {1..100}; do
             if ! /bin/kill -0 "$parent_pid" 2>/dev/null; then
@@ -469,11 +517,30 @@ final class UpdateController: ObservableObject {
             /bin/sleep 0.5
         fi
 
+        /usr/bin/pkill -x VBeep 2>/dev/null || true
+        /bin/sleep 0.5
+
         moved_old=0
+        /bin/rm -rf "$staging"
+        if ! /usr/bin/ditto "$source" "$staging"; then
+            restore_previous "unable to stage downloaded app"
+        fi
+
+        staged_id="$(/usr/bin/plutil -extract CFBundleIdentifier raw -o - "$staging/Contents/Info.plist" 2>/dev/null || true)"
+        staged_version="$(/usr/bin/plutil -extract CFBundleShortVersionString raw -o - "$staging/Contents/Info.plist" 2>/dev/null || true)"
+        staged_build="$(/usr/bin/plutil -extract CFBundleVersion raw -o - "$staging/Contents/Info.plist" 2>/dev/null || true)"
+        if [[ "$staged_id" != "$expected_id" \
+            || "$staged_version" != "$expected_version" \
+            || "$staged_build" != "$expected_build" ]] \
+            || ! /usr/bin/codesign --verify --deep --strict "$staging"; then
+            /bin/rm -rf "$staging"
+            restore_previous "staged app failed identity or signature validation"
+        fi
+
         install_ok=0
         if /bin/mv "$target" "$backup"; then
             moved_old=1
-            if /usr/bin/ditto "$source" "$target"; then
+            if /bin/mv "$staging" "$target"; then
                 copied_id="$(/usr/bin/plutil -extract CFBundleIdentifier raw -o - "$target/Contents/Info.plist" 2>/dev/null || true)"
                 copied_version="$(/usr/bin/plutil -extract CFBundleShortVersionString raw -o - "$target/Contents/Info.plist" 2>/dev/null || true)"
                 copied_build="$(/usr/bin/plutil -extract CFBundleVersion raw -o - "$target/Contents/Info.plist" 2>/dev/null || true)"
@@ -486,23 +553,16 @@ final class UpdateController: ObservableObject {
             fi
         fi
 
-        if [[ "$install_ok" -eq 1 ]] && /usr/bin/open "$target"; then
+        if [[ "$install_ok" -eq 1 ]] && /usr/bin/open -n "$target"; then
             print "$(date -u '+%Y-%m-%dT%H:%M:%SZ') update installed"
+            /bin/rm -f "$failure_file"
             /bin/rm -rf "$backup"
             cd /
             /bin/rm -rf "$workdir"
             exit 0
         fi
 
-        print "$(date -u '+%Y-%m-%dT%H:%M:%SZ') update failed; restoring previous app"
-        if [[ "$moved_old" -eq 1 ]]; then
-            /bin/rm -rf "$target"
-            if [[ -d "$backup" ]]; then
-                /bin/mv "$backup" "$target"
-            fi
-        fi
-        /usr/bin/open "$target" 2>/dev/null || true
-        exit 1
+        restore_previous "unable to install or verify replacement app"
         """
 
         try script.write(
@@ -515,12 +575,6 @@ final class UpdateController: ObservableObject {
             ofItemAtPath: scriptURL.path
         )
 
-        let build = Bundle.main.object(
-            forInfoDictionaryKey: "CFBundleVersion"
-        ) as? String ?? ""
-        let version = Bundle.main.object(
-            forInfoDictionaryKey: "CFBundleShortVersionString"
-        ) as? String ?? ""
         let bundleIdentifier = Bundle.main.bundleIdentifier ?? ""
 
         let process = Process()
@@ -534,8 +588,10 @@ final class UpdateController: ObservableObject {
             backupURL.path,
             workDirectory.path,
             bundleIdentifier,
-            version,
-            build
+            expectedVersion.description,
+            String(expectedBuild),
+            stagingURL.path,
+            logURL.path
         ]
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
@@ -601,6 +657,32 @@ final class UpdateController: ObservableObject {
         phase = .idle
         statusIsError = false
         statusMessage = nil
+    }
+
+    private func loadPreviousUpdateFailure() {
+        let failureURL = FileManager.default.urls(
+            for: .libraryDirectory,
+            in: .userDomainMask
+        )[0]
+            .appendingPathComponent("Logs", isDirectory: true)
+            .appendingPathComponent(
+                "VBeepUpdateFailure.txt",
+                isDirectory: false
+            )
+        guard let message = try? String(
+            contentsOf: failureURL,
+            encoding: .utf8
+        ).trimmingCharacters(in: .whitespacesAndNewlines),
+        !message.isEmpty else {
+            return
+        }
+
+        try? FileManager.default.removeItem(at: failureURL)
+        statusIsError = true
+        statusMessage = L10n.text(
+            "上次升级未完成：\(message)",
+            "Previous upgrade failed: \(message)"
+        )
     }
 
     private func fail(with error: Error) {

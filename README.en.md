@@ -65,7 +65,9 @@ If a network blocks these endpoints, VBeep will report the public internet as un
 
 System proxy settings are read through macOS `SystemConfiguration`. Enabled HTTP, HTTPS, SOCKS, PAC URLs, and WPAD auto-discovery are supported. VBeep detects PAC state only; macOS performs the actual proxy selection.
 
-Manual updates query `https://api.github.com/repos/emotionalKode/VBeep/releases/latest` only when the user clicks `Check & Upgrade` in Settings. The updater accepts either the standalone `.sha256` asset or the SHA-256 digest supplied by the GitHub API when the standalone asset is temporarily unavailable. VBeep must be in Applications before it can download, verify, and replace the installed version.
+Manual updates query `https://api.github.com/repos/emotionalKode/VBeep/releases/latest` only when the user clicks `Check & Upgrade` in Settings. The updater accepts either the standalone `.sha256` asset or the SHA-256 digest supplied by the GitHub API when the standalone asset is temporarily unavailable. Before replacement, it terminates any stale VBeep processes, stages and verifies the new app inside Applications, then performs a same-volume replacement. VBeep must be in Applications before it can download, verify, and replace the installed version.
+
+If background installation fails, Settings shows the reason. Detailed logs are written to `~/Library/Logs/VBeepUpdater.log`.
 
 ### Install from GitHub Releases
 
@@ -76,7 +78,7 @@ Manual updates query `https://api.github.com/repos/emotionalKode/VBeep/releases/
 Each release also includes a SHA-256 checksum file:
 
 ```sh
-shasum -a 256 -c VBeep-1.6.2-macOS-arm64.sha256
+shasum -a 256 -c VBeep-1.6.3-macOS-arm64.sha256
 ```
 
 ### Building from source
