@@ -35,7 +35,8 @@ VBeep 是一个原生 macOS 菜单栏网络状态灯：
 - 可在设置中手动指定 VPN 接口
 - 可在设置中启用登录时自动启动
 - 界面支持跟随系统、English 和简体中文
-- 设置页显示应用版本与构建号
+- 设置页显示应用版本号
+- 设置页可手动检查 GitHub 最新版本，并在校验 SHA-256、版本与代码签名后完成升级；不会自动检查或后台轮询
 - 吞吐曲线用紫色显示 VPN/代理总吞吐、橙色显示当前上传、绿色显示连接级归属的直连吞吐
 - 公网探测无遥测，无第三方依赖
 
@@ -62,6 +63,8 @@ VBeep 是一个原生 macOS 菜单栏网络状态灯：
 
 系统代理通过 macOS `SystemConfiguration` 读取。支持启用的 HTTP、HTTPS、SOCKS、PAC URL 和 WPAD 自动发现；VBeep 只检测 PAC 状态，实际代理选择由 macOS 执行。
 
+手动升级通过 `https://api.github.com/repos/emotionalKode/VBeep/releases/latest` 查询最新公开 Release。仅当 VBeep.app 位于“应用程序”中时，才允许下载、校验并替换当前版本；整个过程只在点击“检查最新版本并升级”后执行。
+
 ### 安装 GitHub Release
 
 1. 从 [Releases](https://github.com/emotionalKode/VBeep/releases) 下载最新版 `VBeep-*-macOS-arm64.zip`。
@@ -71,7 +74,7 @@ VBeep 是一个原生 macOS 菜单栏网络状态灯：
 发布包同时提供 SHA-256 校验文件。校验命令：
 
 ```sh
-shasum -a 256 -c VBeep-1.5.1-macOS-arm64.sha256
+shasum -a 256 -c VBeep-1.6.0-macOS-arm64.sha256
 ```
 
 ### 从源码构建

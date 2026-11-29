@@ -68,6 +68,66 @@ do {
         "非中文系统应默认英文界面"
     )
 
+    let currentVersion = AppVersion("v1.5.1")
+    let latestVersion = AppVersion("1.6.0")
+    try expect(currentVersion != nil, "当前版本号应可解析")
+    try expect(latestVersion != nil, "最新版本号应可解析")
+    try expect(
+        latestVersion! > currentVersion!,
+        "较新的语义版本应排在旧版本之后"
+    )
+    try expectEqual(
+        AppVersion("1.5"),
+        AppVersion("1.5.0"),
+        "版本比较应忽略末尾的零"
+    )
+
+    let updateReleaseJSON = """
+    {
+      "tag_name": "v1.6.0",
+      "name": "VBeep 1.6.0",
+      "body": "Manual updater",
+      "html_url": "https://github.com/emotionalKode/VBeep/releases/tag/v1.6.0",
+      "draft": false,
+      "prerelease": false,
+      "assets": [
+        {
+          "name": "VBeep-1.6.0-macOS-arm64.zip",
+          "browser_download_url": "https://github.com/emotionalKode/VBeep/releases/download/v1.6.0/VBeep-1.6.0-macOS-arm64.zip",
+          "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        },
+        {
+          "name": "VBeep-1.6.0-macOS-arm64.zip.sha256",
+          "browser_download_url": "https://github.com/emotionalKode/VBeep/releases/download/v1.6.0/VBeep-1.6.0-macOS-arm64.zip.sha256"
+        }
+      ]
+    }
+    """
+    let decodedRelease = try JSONDecoder().decode(
+        GitHubReleaseInfo.self,
+        from: Data(updateReleaseJSON.utf8)
+    )
+    try expectEqual(decodedRelease.version, latestVersion, "Release 版本解析")
+    let packageAssets = ReleasePackageSelector.packageAssets(
+        for: decodedRelease
+    )
+    try expect(packageAssets != nil, "应选择 Release ZIP 与校验文件")
+    try expectEqual(
+        packageAssets?.archive.name,
+        "VBeep-1.6.0-macOS-arm64.zip",
+        "安装包资产名称"
+    )
+    try expectEqual(
+        ReleaseChecksum.expectedSHA256(
+            from: """
+            0123456789ABCDEF0123456789abcdef0123456789abcdef0123456789ABCDEF  VBeep-1.6.0-macOS-arm64.zip
+            """,
+            expectedFileName: "VBeep-1.6.0-macOS-arm64.zip"
+        ),
+        "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "SHA-256 校验文本解析"
+    )
+
     let routeTable = RouteTableParser.parse(
         """
         Routing tables

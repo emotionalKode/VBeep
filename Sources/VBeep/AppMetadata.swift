@@ -4,12 +4,7 @@ enum AppMetadata {
     static let authorName = "Bingxiang Huang"
 
     static var versionDescription: String {
-        let version = infoValue(for: "CFBundleShortVersionString") ?? "—"
-        let build = infoValue(for: "CFBundleVersion")
-        guard let build else {
-            return version
-        }
-        return "\(version) (\(build))"
+        infoValue(for: "CFBundleShortVersionString") ?? "—"
     }
 
     private static func infoValue(for key: String) -> String? {

@@ -35,7 +35,8 @@ The menu-bar lamp uses `CAShapeLayer` and Core Animation, with the pulse rendere
 - Allows manual VPN interface selection in Settings
 - Supports launch at login from Settings
 - Interface supports System, English, and Simplified Chinese
-- Settings displays the app version and build number
+- Settings displays the app version
+- Manual GitHub update check in Settings; downloads only after a click and verifies SHA-256, version, and code signature before upgrading, with no automatic polling
 - Throughput chart uses purple for estimated VPN/proxy throughput, orange for current upload, and green for connection-attributed Direct throughput
 - Uses no analytics, telemetry, or third-party runtime dependencies
 
@@ -62,6 +63,8 @@ If a network blocks these endpoints, VBeep will report the public internet as un
 
 System proxy settings are read through macOS `SystemConfiguration`. Enabled HTTP, HTTPS, SOCKS, PAC URLs, and WPAD auto-discovery are supported. VBeep detects PAC state only; macOS performs the actual proxy selection.
 
+Manual updates query `https://api.github.com/repos/emotionalKode/VBeep/releases/latest` only when the user clicks `Check & Upgrade` in Settings. VBeep must be in Applications before it can download, verify, and replace the installed version.
+
 ### Install from GitHub Releases
 
 1. Download the latest `VBeep-*-macOS-arm64.zip` from [Releases](https://github.com/emotionalKode/VBeep/releases).
@@ -71,7 +74,7 @@ System proxy settings are read through macOS `SystemConfiguration`. Enabled HTTP
 Each release also includes a SHA-256 checksum file:
 
 ```sh
-shasum -a 256 -c VBeep-1.5.1-macOS-arm64.sha256
+shasum -a 256 -c VBeep-1.6.0-macOS-arm64.sha256
 ```
 
 ### Building from source

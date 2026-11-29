@@ -5,6 +5,7 @@ import VBeepCore
 struct PreferencesView: View {
     @ObservedObject var monitor: NetworkMonitor
     @StateObject private var launchAtLogin = LaunchAtLoginController()
+    @StateObject private var updater = UpdateController()
     @AppStorage(PreferenceKey.detectionMode)
     private var detectionMode = DetectionMode.automatic.rawValue
     @AppStorage(PreferenceKey.manualInterface)
@@ -152,17 +153,36 @@ struct PreferencesView: View {
                 )
             }
 
-            HStack {
+            HStack(spacing: 7) {
                 Text(L10n.text("版本", "Version"))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.secondary)
-                Spacer()
                 Text(AppMetadata.versionDescription)
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
+                Button(updater.buttonTitle) {
+                    updater.checkForUpdates()
+                }
+                .buttonStyle(.link)
+                .controlSize(.small)
+                .disabled(updater.isBusy)
+                if updater.isBusy {
+                    ProgressView()
+                        .controlSize(.mini)
+                }
+                Spacer(minLength: 0)
             }
-            .accessibilityElement(children: .combine)
+
+            if let updateMessage = updater.statusMessage {
+                Text(updateMessage)
+                    .font(.system(size: 10))
+                    .foregroundStyle(
+                        updater.statusIsError ? .red : .secondary
+                    )
+                    .lineLimit(3)
+                    .textSelection(.enabled)
+            }
 
             HStack {
                 Text(monitor.sample.reason)
