@@ -214,7 +214,7 @@ do {
     try expectEqual(proxyDetection.pathKind, .proxy, "系统代理路径")
     try expectEqual(proxyDetection.vpnRouteScope, .proxy, "系统代理范围")
     try expect(
-        proxyDetection.reason.contains("实际路径"),
+        proxyDetection.reason.contains("macOS"),
         "系统代理说明不应声称所有流量都经代理"
     )
 
