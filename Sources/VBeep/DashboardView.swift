@@ -180,7 +180,7 @@ struct DashboardView: View {
 
     private var footer: some View {
         VStack(spacing: 9) {
-            HStack {
+            VStack(alignment: .leading, spacing: 8) {
                 Button(action: openSettings) {
                     Label(
                         L10n.text("设置", "Settings"),
@@ -189,12 +189,15 @@ struct DashboardView: View {
                 }
                 .buttonStyle(.plain)
 
-                Spacer()
-
-                Button(L10n.text("退出 VBeep", "Quit VBeep"), action: quit)
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
+                Button(action: quit) {
+                    Label(
+                        L10n.text("退出 VBeep", "Quit VBeep"),
+                        systemImage: "power"
+                    )
+                }
+                .buttonStyle(.plain)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             HStack(spacing: 4) {
                 Image(systemName: "signature")

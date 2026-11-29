@@ -62,6 +62,10 @@ struct PreferencesView: View {
                 ))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
+                    .lineLimit(nil)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 Text(L10n.text(
                     "自动模式会检查默认路由、VPN 接口以及系统 HTTP/HTTPS/SOCKS/PAC 代理。通用 tun/tap 需要手动选择。",
@@ -69,6 +73,10 @@ struct PreferencesView: View {
                 ))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
+                    .lineLimit(nil)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             Divider()
@@ -111,6 +119,9 @@ struct PreferencesView: View {
                 ))
                     .font(.system(size: 10))
                     .foregroundStyle(.tertiary)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
                 if launchAtLogin.requiresApproval {
                     Button(L10n.text(
@@ -130,6 +141,9 @@ struct PreferencesView: View {
                     ))
                         .font(.system(size: 10))
                         .foregroundStyle(.red)
+                        .lineLimit(nil)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
 
@@ -187,7 +201,9 @@ struct PreferencesView: View {
                     .foregroundStyle(
                         updater.statusIsError ? .red : .secondary
                     )
-                    .lineLimit(3)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
             }
 
@@ -195,7 +211,8 @@ struct PreferencesView: View {
                 Text(monitor.sample.reason)
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.tertiary)
-                    .lineLimit(2)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Text(monitor.sample.activeInterface ?? "—")
                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
