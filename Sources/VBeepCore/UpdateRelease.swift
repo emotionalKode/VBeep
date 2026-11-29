@@ -132,11 +132,11 @@ public struct GitHubReleaseInfo: Decodable, Equatable, Sendable {
 
 public struct ReleasePackageAssets: Equatable, Sendable {
     public let archive: GitHubReleaseAsset
-    public let checksum: GitHubReleaseAsset
+    public let checksum: GitHubReleaseAsset?
 
     public init(
         archive: GitHubReleaseAsset,
-        checksum: GitHubReleaseAsset
+        checksum: GitHubReleaseAsset?
     ) {
         self.archive = archive
         self.checksum = checksum
@@ -152,11 +152,17 @@ public enum ReleasePackageSelector {
               let archive = release.assets.first(where: {
                   $0.name.hasPrefix("VBeep-")
                       && $0.name.hasSuffix("-macOS-arm64.zip")
-              }),
-              let checksum = release.assets.first(where: {
-                  $0.name == archive.name + ".sha256"
               }) else {
             return nil
+        }
+
+        let archiveStem = String(archive.name.dropLast(4))
+        let checksumNames: Set<String> = [
+            archive.name + ".sha256",
+            archiveStem + ".sha256"
+        ]
+        let checksum = release.assets.first {
+            checksumNames.contains($0.name)
         }
         return ReleasePackageAssets(
             archive: archive,

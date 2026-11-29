@@ -110,7 +110,9 @@ final class UpdateController: ObservableObject {
 
         guard let assets = ReleasePackageSelector.packageAssets(for: release),
               assets.archive.browserDownloadURL.scheme == "https",
-              assets.checksum.browserDownloadURL.scheme == "https" else {
+              assets.checksum.map({
+                  $0.browserDownloadURL.scheme == "https"
+              }) ?? true else {
             throw UpdateFailure.missingReleaseAssets
         }
         let destination = try validatedDestination()
@@ -138,9 +140,12 @@ final class UpdateController: ObservableObject {
                 assets.archive.browserDownloadURL,
                 to: workDirectory
             )
-            let checksumText = try await downloadChecksum(
-                from: assets.checksum.browserDownloadURL
-            )
+            let checksumText: String?
+            if let checksumURL = assets.checksum?.browserDownloadURL {
+                checksumText = try await downloadChecksum(from: checksumURL)
+            } else {
+                checksumText = nil
+            }
             try verifyChecksum(
                 for: downloadedArchive,
                 asset: assets.archive,
@@ -235,26 +240,34 @@ final class UpdateController: ObservableObject {
     private func verifyChecksum(
         for archive: URL,
         asset: GitHubReleaseAsset,
-        checksumText: String
+        checksumText: String?
     ) throws {
-        guard let expected = ReleaseChecksum.expectedSHA256(
-            from: checksumText,
-            expectedFileName: asset.name
-        ) else {
-            throw UpdateFailure.invalidChecksum
+        var expectedHashes: [String] = []
+        if let checksumText {
+            guard let checksumHash = ReleaseChecksum.expectedSHA256(
+                from: checksumText,
+                expectedFileName: asset.name
+            ) else {
+                throw UpdateFailure.invalidChecksum
+            }
+            expectedHashes.append(checksumHash)
         }
 
         let actual = try sha256(of: archive)
-        guard actual == expected else {
-            throw UpdateFailure.checksumMismatch
-        }
 
         if let digest = asset.digest {
             let prefix = "sha256:"
-            guard digest.lowercased().hasPrefix(prefix),
-                  digest.dropFirst(prefix.count).lowercased() == actual else {
+            guard digest.lowercased().hasPrefix(prefix) else {
                 throw UpdateFailure.checksumMismatch
             }
+            expectedHashes.append(
+                String(digest.dropFirst(prefix.count)).lowercased()
+            )
+        }
+
+        guard !expectedHashes.isEmpty,
+              expectedHashes.allSatisfy({ $0 == actual }) else {
+            throw UpdateFailure.checksumMismatch
         }
     }
 

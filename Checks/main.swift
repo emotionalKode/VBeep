@@ -97,8 +97,8 @@ do {
           "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
         },
         {
-          "name": "VBeep-1.6.0-macOS-arm64.zip.sha256",
-          "browser_download_url": "https://github.com/emotionalKode/VBeep/releases/download/v1.6.0/VBeep-1.6.0-macOS-arm64.zip.sha256"
+          "name": "VBeep-1.6.0-macOS-arm64.sha256",
+          "browser_download_url": "https://github.com/emotionalKode/VBeep/releases/download/v1.6.0/VBeep-1.6.0-macOS-arm64.sha256"
         }
       ]
     }
@@ -116,6 +116,27 @@ do {
         packageAssets?.archive.name,
         "VBeep-1.6.0-macOS-arm64.zip",
         "安装包资产名称"
+    )
+    try expectEqual(
+        packageAssets?.checksum?.name,
+        "VBeep-1.6.0-macOS-arm64.sha256",
+        "应识别当前发布使用的校验资产名称"
+    )
+    let archiveOnlyRelease = GitHubReleaseInfo(
+        tagName: decodedRelease.tagName,
+        name: decodedRelease.name,
+        body: decodedRelease.body,
+        htmlURL: decodedRelease.htmlURL,
+        isDraft: false,
+        isPrerelease: false,
+        assets: [decodedRelease.assets[0]]
+    )
+    try expectEqual(
+        ReleasePackageSelector.packageAssets(
+            for: archiveOnlyRelease
+        )?.archive.name,
+        "VBeep-1.6.0-macOS-arm64.zip",
+        "缺少独立校验资产时仍应使用 GitHub 内置摘要"
     )
     try expectEqual(
         ReleaseChecksum.expectedSHA256(
@@ -727,6 +748,54 @@ do {
         guard semaphore.wait(timeout: .now() + 6) == .success else {
             throw CheckFailure(description: "公网可达性探测超时")
         }
+    }
+
+    if CommandLine.arguments.contains("--live-update") {
+        let semaphore = DispatchSemaphore(value: 0)
+        let url = URL(
+            string: "https://api.github.com/repos/emotionalKode/VBeep/releases/latest"
+        )!
+        var request = URLRequest(url: url)
+        request.setValue(
+            "application/vnd.github+json",
+            forHTTPHeaderField: "Accept"
+        )
+        request.setValue(
+            "VBeep-live-update-check",
+            forHTTPHeaderField: "User-Agent"
+        )
+        var releaseData: Data?
+        var requestError: Error?
+        URLSession.shared.dataTask(with: request) { data, _, error in
+            releaseData = data
+            requestError = error
+            semaphore.signal()
+        }.resume()
+        guard semaphore.wait(timeout: .now() + 15) == .success else {
+            throw CheckFailure(description: "最新版本查询超时")
+        }
+        if let requestError {
+            throw requestError
+        }
+        guard let releaseData else {
+            throw CheckFailure(description: "最新版本查询没有返回数据")
+        }
+        let release = try JSONDecoder().decode(
+            GitHubReleaseInfo.self,
+            from: releaseData
+        )
+        let assets = ReleasePackageSelector.packageAssets(for: release)
+        try expect(
+            assets != nil,
+            "真实最新 Release 应能匹配升级资产"
+        )
+        print(
+            "Live update: "
+                + "\(release.tagName) · "
+                + (assets?.archive.name ?? "missing")
+                + " · checksum="
+                + (assets?.checksum?.name ?? "GitHub digest fallback")
+        )
     }
 
     print("VBeep core checks passed")
