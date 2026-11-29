@@ -313,3 +313,21 @@ public struct NetworkSample: Sendable {
         publicInternetState: .checking
     )
 }
+
+public enum ProxyTrafficEstimator {
+    public static func estimate(
+        physicalBytesPerSecond: Double,
+        attributedDirectBytesPerSecond: Double?
+    ) -> (
+        tunnelBytesPerSecond: Double,
+        directBytesPerSecond: Double
+    ) {
+        let physical = max(physicalBytesPerSecond, 0)
+        guard let attributedDirectBytesPerSecond else {
+            return (physical, 0)
+        }
+
+        let direct = max(attributedDirectBytesPerSecond, 0)
+        return (max(physical - direct, 0), direct)
+    }
+}

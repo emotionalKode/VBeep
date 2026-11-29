@@ -193,12 +193,30 @@ do {
     try expectEqual(wpadConfigurations.count, 1, "WPAD 自动发现")
     try expectEqual(wpadConfigurations[0].host, "WPAD", "WPAD 标识")
 
+    let combinedPACConfigurations = SystemProxyReader.parse([
+        "ProxyAutoConfigEnable": 1,
+        "ProxyAutoConfigURLString": "http://127.0.0.1:1082/proxy.pac",
+        "ProxyAutoDiscoveryEnable": 1,
+        "HTTPEnable": 1,
+        "HTTPProxy": "127.0.0.1",
+        "HTTPPort": 1082
+    ])
+    try expectEqual(
+        combinedPACConfigurations.map(\.protocolType),
+        [.pac, .pac, .http],
+        "同时启用的 PAC、WPAD 与手动代理应全部保留"
+    )
+
     let proxyDetection = NetworkDetector.applyingProxy(
         proxyConfigurations,
         to: direct
     )
     try expectEqual(proxyDetection.pathKind, .proxy, "系统代理路径")
     try expectEqual(proxyDetection.vpnRouteScope, .proxy, "系统代理范围")
+    try expect(
+        proxyDetection.reason.contains("实际路径"),
+        "系统代理说明不应声称所有流量都经代理"
+    )
 
     let splitInterfaces = [
         interface("en1", address: "192.168.5.34"),
@@ -472,6 +490,35 @@ do {
         proxySample.proxyConfigurations.count,
         2,
         "代理配置应保留在样本中"
+    )
+
+    let proxyTraffic = ProxyTrafficEstimator.estimate(
+        physicalBytesPerSecond: 1_500,
+        attributedDirectBytesPerSecond: 400
+    )
+    try expectEqual(
+        proxyTraffic.tunnelBytesPerSecond,
+        1_100,
+        "代理吞吐应扣除已归属的直连吞吐"
+    )
+    try expectEqual(
+        proxyTraffic.directBytesPerSecond,
+        400,
+        "代理模式下应保留直连归属"
+    )
+    let unattributedProxyTraffic = ProxyTrafficEstimator.estimate(
+        physicalBytesPerSecond: 1_500,
+        attributedDirectBytesPerSecond: nil
+    )
+    try expectEqual(
+        unattributedProxyTraffic.tunnelBytesPerSecond,
+        1_500,
+        "无法归属时应回退到物理链路吞吐"
+    )
+    try expectEqual(
+        unattributedProxyTraffic.directBytesPerSecond,
+        0,
+        "无法归属时不应虚构直连吞吐"
     )
 
     let nettopCSV = """

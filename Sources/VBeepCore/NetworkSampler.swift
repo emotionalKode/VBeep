@@ -97,6 +97,15 @@ public final class NetworkSampler {
         let physicalTotal = physicalRates.download + physicalRates.upload
         let displayedActiveRates: (download: Double, upload: Double)
         let vpnTotal: Double
+        let nonVPNTotal: Double
+
+        if detection.pathKind != .offline,
+           date.timeIntervalSince(attributedTrafficRefreshDate)
+            >= attributedTrafficRefreshInterval {
+            attributedNonVPNSpeed = attributedTrafficReader.bytesPerSecond(at: date)
+            attributedTrafficRefreshDate = date
+        }
+
         if detection.pathKind == .vpn {
             vpnTotal = detection.vpnRouteScope == .fullTunnel
                 ? max(activeTotal, physicalTotal)
@@ -106,23 +115,22 @@ public final class NetworkSampler {
                 && physicalTotal > 0
                 ? physicalRates
                 : activeRates
+            nonVPNTotal = attributedNonVPNSpeed
+                ?? max(physicalTotal - vpnTotal, 0)
         } else if detection.pathKind == .proxy {
-            vpnTotal = physicalTotal
+            let estimate = ProxyTrafficEstimator.estimate(
+                physicalBytesPerSecond: physicalTotal,
+                attributedDirectBytesPerSecond: attributedNonVPNSpeed
+            )
+            vpnTotal = estimate.tunnelBytesPerSecond
+            nonVPNTotal = estimate.directBytesPerSecond
             displayedActiveRates = physicalRates
         } else {
             vpnTotal = 0
+            nonVPNTotal = detection.pathKind == .offline
+                ? 0
+                : (attributedNonVPNSpeed ?? physicalTotal)
             displayedActiveRates = activeRates
-        }
-
-        var nonVPNTotal: Double = 0
-        if detection.pathKind != .offline {
-            if date.timeIntervalSince(attributedTrafficRefreshDate)
-                >= attributedTrafficRefreshInterval {
-                attributedNonVPNSpeed = attributedTrafficReader.bytesPerSecond(at: date)
-                attributedTrafficRefreshDate = date
-            }
-            nonVPNTotal = attributedNonVPNSpeed
-                ?? max(physicalTotal - vpnTotal, 0)
         }
 
         previousDate = date

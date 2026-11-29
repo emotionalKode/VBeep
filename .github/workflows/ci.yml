@@ -43,3 +43,9 @@ jobs:
 
       - name: Package app
         run: ./scripts/build_app.sh debug
+
+      - name: Verify packaged app
+        run: |
+          plutil -extract CFBundleShortVersionString raw dist/VBeep.app/Contents/Info.plist
+          plutil -extract CFBundleVersion raw dist/VBeep.app/Contents/Info.plist
+          codesign --verify --deep --strict --verbose=2 dist/VBeep.app

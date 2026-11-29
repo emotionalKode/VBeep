@@ -8,11 +8,12 @@ VBeep is a native macOS menu bar network status indicator:
 - Public internet reachable and VPN connected: green core at half the overall diameter with a purple outer ring
 - VPN traffic: the purple outer ring pulses with throughput; higher speeds produce stronger and faster pulses
 - VPN idle: the green core and purple outer ring remain static
+- Only an enabled system HTTP, HTTPS, SOCKS, PAC, or WPAD proxy: green core and purple outer ring, with estimated proxy traffic driving the pulse
 - Public internet unreachable or physical link down: gray lamp
 
 Click the menu bar icon to view real-time download and upload speeds, a one-minute throughput chart, the active interface, default routes, VPN detection details, and public internet reachability.
 
-The purple VPN curve combines VPN download and upload traffic, so it remains visible when only one direction is active. In full-tunnel mode, VBeep falls back to physical-link throughput if the VPN tool does not maintain reliable `utun` counters. The green Direct curve uses `nettop` to attribute bytes by process, connection, and interface while excluding VPN network-extension traffic and VBeep's own probes. If `nettop` is unavailable, VBeep falls back to `max(physical-link throughput - VPN throughput, 0)`.
+The purple curve combines VPN download and upload traffic, so it remains visible when only one direction is active. In proxy mode, VBeep estimates proxy traffic as `max(physical-link throughput - attributed Direct throughput, 0)` so unrelated physical-link traffic is not automatically counted as proxy traffic. In full-tunnel mode, VBeep falls back to physical-link throughput if the VPN tool does not maintain reliable `utun` counters. The green Direct curve uses `nettop` to attribute bytes by process, connection, and interface while excluding VPN, common proxy processes, and VBeep's own probes. If `nettop` is unavailable, VBeep falls back to physical-link throughput.
 
 `nettop` runs in low-CPU mode and refreshes every 5 seconds. Chart history and SwiftUI state publication stop while the popover is closed. While it is visible, speed cards and chart history update once per second, while the menu-bar status still samples every 0.5 seconds.
 
@@ -34,7 +35,8 @@ The menu-bar lamp uses `CAShapeLayer` and Core Animation, with the pulse rendere
 - Allows manual VPN interface selection in Settings
 - Supports launch at login from Settings
 - Interface supports System, English, and Simplified Chinese
-- Throughput chart uses purple for total VPN throughput, orange for current upload, and green for connection-attributed Direct throughput
+- Settings displays the app version and build number
+- Throughput chart uses purple for estimated VPN/proxy throughput, orange for current upload, and green for connection-attributed Direct throughput
 - Uses no analytics, telemetry, or third-party runtime dependencies
 
 ## Requirements
@@ -50,7 +52,7 @@ The menu-bar lamp uses `CAShapeLayer` and Core Animation, with the pulse rendere
 | Network or system extension | Not required |
 | Runtime dependencies | None |
 
-VBeep uses the system-provided `/usr/sbin/netstat` and `/usr/sbin/ipconfig` commands to read routing and physical link state. It checks public internet reachability through the following public HTTPS endpoints:
+VBeep uses the system-provided `/usr/sbin/netstat`, `/usr/sbin/ipconfig`, and `/usr/bin/nettop` commands to read routing, physical link, and connection-level traffic state. It checks public internet reachability through the following public HTTPS endpoints:
 
 - `https://captive.apple.com/hotspot-detect.html`
 - `https://www.apple.com/library/test/success.html`
@@ -59,6 +61,18 @@ VBeep uses the system-provided `/usr/sbin/netstat` and `/usr/sbin/ipconfig` comm
 If a network blocks these endpoints, VBeep will report the public internet as unreachable. The VPN connection, Wi-Fi network, and operator network must be able to complete the HTTPS checks successfully.
 
 System proxy settings are read through macOS `SystemConfiguration`. Enabled HTTP, HTTPS, SOCKS, PAC URLs, and WPAD auto-discovery are supported. VBeep detects PAC state only; macOS performs the actual proxy selection.
+
+### Install from GitHub Releases
+
+1. Download the latest `VBeep-*-macOS-arm64.zip` from [Releases](https://github.com/emotionalKode/VBeep/releases).
+2. Unzip it and move `VBeep.app` to Applications.
+3. Current builds use an ad-hoc signature and are not Apple-notarized. If macOS blocks the first launch, right-click the app and choose Open.
+
+Each release also includes a SHA-256 checksum file:
+
+```sh
+shasum -a 256 -c VBeep-1.5.1-macOS-arm64.sha256
+```
 
 ### Building from source
 
@@ -87,7 +101,7 @@ The application icon source is stored at `App/AppIconSource.jpg`. After replacin
 open dist/VBeep.app
 ```
 
-The app is created at `dist/VBeep.app` and can be dragged into Applications. It uses an ad-hoc signature and is intended for local use only.
+The app is created at `dist/VBeep.app` and can be dragged into Applications. Local builds and GitHub Release builds both use an ad-hoc signature and are not Apple-notarized.
 
 Run the core checks without a full Xcode installation:
 
@@ -108,13 +122,20 @@ When direct and split-tunnel traffic exist together, VBeep displays the green-an
 
 VPN interface names are not fixed. Interfaces such as `utun0` and `utun1` are commonly used by macOS itself, so VBeep does not treat an interface as a VPN solely because it exists.
 
-When a system proxy is active without a VPN tunnel, VBeep reports a Proxy path and uses the green-and-purple lamp. The popover lists proxy protocols, hosts, and ports. VPN takes precedence when both VPN and proxy settings are active.
+When system proxy settings are enabled without a VPN tunnel, VBeep reports a Proxy path and uses the green-and-purple lamp. The popover lists proxy protocols, hosts, and ports. VPN takes precedence when both VPN and proxy settings are active. PAC can choose Direct or Proxy per URL, so the purple lamp and curve mean that system proxy/PAC settings are enabled and estimated traffic is present; they do not prove that every HTTP connection uses the proxy.
 
 In split-tunnel mode, the internet check may use the direct path, so the panel reports “VPN exit unverified.” The purple ring means VBeep detected a VPN path and throughput; it is not a VPN server health check.
 
 Public internet reachability is checked every 15 seconds while stable, retried every 5 seconds while unreachable, and rechecked immediately when the network path changes. When the VPN is idle, VBeep suppresses the small amount of traffic generated by the reachability check so the check cannot be mistaken for user VPN throughput.
 
 CI builds, runs the core checks, verifies icon generation, and packages the app on macOS 15.
+
+## Known limitations
+
+- VBeep detects enabled macOS system proxies and recognizable VPN interfaces. App-local or browser-local proxy settings cannot be detected reliably.
+- Proxy throughput is an estimate after subtracting `nettop`-attributed Direct traffic. Proxy processes with unknown names may be included in the Direct curve, and VBeep conservatively falls back to physical-link throughput when `nettop` is unavailable.
+- PAC routing is chosen by macOS per URL. VBeep does not evaluate PAC contents and does not guarantee that every connection uses a proxy.
+- Automatic mode depends on common VPN interface types. Generic `tun`/`tap` or unrecognized VPN interfaces must be selected manually in Settings.
 
 ## License
 

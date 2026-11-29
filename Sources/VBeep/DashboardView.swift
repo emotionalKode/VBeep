@@ -39,8 +39,8 @@ struct DashboardView: View {
                         .frame(width: 24, height: 24)
                         .shadow(
                             color: Color(red: 0.76, green: 0.36, blue: 0.98)
-                                .opacity(hasVPNTraffic ? 0.8 : 0.25),
-                            radius: hasVPNTraffic ? 5 : 2
+                                .opacity(hasTunnelTraffic ? 0.8 : 0.25),
+                            radius: hasTunnelTraffic ? 5 : 2
                         )
                     Circle()
                         .fill(.green)
@@ -95,7 +95,7 @@ struct DashboardView: View {
         HStack(spacing: 12) {
             chartLegendItem(
                 color: Color(red: 0.76, green: 0.36, blue: 0.98),
-                text: "VPN"
+                text: tunnelLegendLabel
             )
             chartLegendItem(
                 color: .orange,
@@ -214,7 +214,7 @@ struct DashboardView: View {
         }
     }
 
-    private var hasVPNTraffic: Bool {
+    private var hasTunnelTraffic: Bool {
         sample.hasVPNTraffic(threshold: NetworkTrafficPolicy.trafficThreshold)
     }
 
@@ -223,11 +223,11 @@ struct DashboardView: View {
             return sample.pathKind.displayName
         }
         if sample.pathKind == .proxy {
-            return hasVPNTraffic
+            return hasTunnelTraffic
                 ? L10n.text("代理 · 传输中", "Proxy · Active")
                 : L10n.text("代理 · 空闲", "Proxy · Idle")
         }
-        return hasVPNTraffic
+        return hasTunnelTraffic
             ? L10n.text("VPN · 传输中", "VPN · Active")
             : L10n.text("VPN · 空闲", "VPN · Idle")
     }
@@ -249,8 +249,8 @@ struct DashboardView: View {
                     )
                 case .proxy:
                     return L10n.text(
-                        "公网可达 · 经系统代理",
-                        "Internet reachable · Via system proxy"
+                        "公网可达 · \(proxySettingsName)已启用",
+                        "Internet reachable · \(proxySettingsName) enabled"
                     )
                 case .splitTunnel, .manual, .none:
                     return L10n.text(
@@ -273,6 +273,21 @@ struct DashboardView: View {
             )
         }
         return sample.activeInterface ?? "—"
+    }
+
+    private var tunnelLegendLabel: String {
+        sample.pathKind == .proxy
+            ? L10n.text("代理", "Proxy")
+            : "VPN"
+    }
+
+    private var proxySettingsName: String {
+        let hasPAC = sample.proxyConfigurations.contains {
+            $0.protocolType == .pac
+        }
+        return hasPAC
+            ? L10n.text("系统代理/PAC", "System proxy/PAC")
+            : L10n.text("系统代理", "System proxy")
     }
 
     private var proxySummary: String {

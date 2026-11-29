@@ -184,14 +184,23 @@ public enum NetworkDetector {
         }
 
         let summary = ProxyConfiguration.summary(for: configurations)
+        let containsPAC = configurations.contains {
+            $0.protocolType == .pac
+        }
+        let reason = containsPAC
+            ? L10n.text(
+                "系统代理/PAC 已启用（\(summary)），由 macOS 选择实际路径",
+                "System proxy/PAC enabled (\(summary)); macOS selects the actual route"
+            )
+            : L10n.text(
+                "系统代理已启用（\(summary)），由 macOS 选择实际路径",
+                "System proxy enabled (\(summary)); macOS selects the actual route"
+            )
         return DetectionResult(
             pathKind: .proxy,
             activeInterface: detection.activeInterface,
             physicalInterface: detection.physicalInterface,
-            reason: L10n.text(
-                "流量经系统代理 \(summary)",
-                "Traffic uses system proxy \(summary)"
-            ),
+            reason: reason,
             vpnRouteScope: .proxy
         )
     }

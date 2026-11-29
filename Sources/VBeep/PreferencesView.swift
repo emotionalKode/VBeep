@@ -142,8 +142,8 @@ struct PreferencesView: View {
                 legend(
                     color: Color(red: 0.76, green: 0.36, blue: 0.98),
                     text: L10n.text(
-                        "VPN：绿芯 + 紫外圈（吞吐时脉冲）",
-                        "VPN: green core + purple ring"
+                        "VPN/代理：绿芯 + 紫外圈",
+                        "VPN/Proxy: green core + purple ring"
                     )
                 )
                 legend(
@@ -151,6 +151,18 @@ struct PreferencesView: View {
                     text: L10n.text("离线", "Offline")
                 )
             }
+
+            HStack {
+                Text(L10n.text("版本", "Version"))
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text(AppMetadata.versionDescription)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            }
+            .accessibilityElement(children: .combine)
 
             HStack {
                 Text(monitor.sample.reason)

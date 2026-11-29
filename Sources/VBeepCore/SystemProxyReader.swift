@@ -152,7 +152,6 @@ public enum SystemProxyReader {
                     port: 0
                 )
             )
-            return
         }
 
         if boolValue(properties["ProxyAutoDiscoveryEnable"]) {

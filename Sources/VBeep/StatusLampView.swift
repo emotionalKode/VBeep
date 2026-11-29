@@ -68,7 +68,7 @@ final class StatusLampView: NSView {
     }
 
     func update(with sample: NetworkSample) {
-        let hasVPNTraffic = sample.hasVPNTraffic(
+        let hasTunnelTraffic = sample.hasVPNTraffic(
             threshold: NetworkTrafficPolicy.trafficThreshold
         )
         let nextMode: LampMode
@@ -78,9 +78,9 @@ final class StatusLampView: NSView {
         case .direct:
             nextMode = .direct
         case .vpn:
-            nextMode = hasVPNTraffic ? .vpnActive : .vpnIdle
+            nextMode = hasTunnelTraffic ? .vpnActive : .vpnIdle
         case .proxy:
-            nextMode = hasVPNTraffic ? .vpnActive : .vpnIdle
+            nextMode = hasTunnelTraffic ? .vpnActive : .vpnIdle
         }
 
         let nextBand = nextMode == .vpnActive
