@@ -135,27 +135,6 @@ struct PreferencesView: View {
 
             Divider()
 
-            HStack(spacing: 20) {
-                legend(
-                    color: .green,
-                    text: L10n.text(
-                        "直连：超过 3 KB/s 脉冲",
-                        "Direct: pulses above 3 KB/s"
-                    )
-                )
-                legend(
-                    color: Color(red: 0.76, green: 0.36, blue: 0.98),
-                    text: L10n.text(
-                        "VPN/代理：外圈脉冲",
-                        "VPN/Proxy: ring pulses"
-                    )
-                )
-                legend(
-                    color: .gray,
-                    text: L10n.text("离线", "Offline")
-                )
-            }
-
             HStack(spacing: 7) {
                 Text(L10n.text("版本", "Version"))
                     .font(.system(size: 11, weight: .medium))
@@ -176,6 +155,31 @@ struct PreferencesView: View {
                 }
                 Spacer(minLength: 0)
             }
+
+            HStack(spacing: 5) {
+                Link(destination: AppMetadata.repositoryURL) {
+                    Label(
+                        L10n.text("GitHub 项目", "VBeep on GitHub"),
+                        systemImage: "link"
+                    )
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+
+                Text("·")
+                    .foregroundStyle(.tertiary)
+
+                Text(
+                    L10n.text(
+                        "由 \(AppMetadata.authorName) 开发",
+                        "by \(AppMetadata.authorName)"
+                    )
+                )
+                .foregroundStyle(.tertiary)
+
+                Spacer(minLength: 0)
+            }
+            .font(.system(size: 10, weight: .medium))
 
             if let updateMessage = updater.statusMessage {
                 Text(updateMessage)
@@ -222,14 +226,4 @@ struct PreferencesView: View {
         }
     }
 
-    private func legend(color: Color, text: String) -> some View {
-        HStack(spacing: 6) {
-            Circle()
-                .fill(color)
-                .frame(width: 9, height: 9)
-            Text(text)
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-        }
-    }
 }

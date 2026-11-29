@@ -2,6 +2,9 @@ import Foundation
 
 enum AppMetadata {
     static let authorName = "Bingxiang Huang"
+    static let repositoryURL = URL(
+        string: "https://github.com/emotionalKode/VBeep"
+    )!
 
     static var versionDescription: String {
         infoValue(for: "CFBundleShortVersionString") ?? "—"

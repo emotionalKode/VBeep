@@ -78,7 +78,7 @@ If background installation fails, Settings shows the reason. Detailed logs are w
 Each release also includes a SHA-256 checksum file:
 
 ```sh
-shasum -a 256 -c VBeep-1.6.3-macOS-arm64.sha256
+shasum -a 256 -c VBeep-1.6.4-macOS-arm64.sha256
 ```
 
 ### Building from source
