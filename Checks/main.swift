@@ -433,6 +433,57 @@ do {
         "VPN 有吞吐时应保持脉冲"
     )
 
+    let pulseThreshold: Double = 3_000
+    let subThresholdDirect = NetworkSample(
+        timestamp: Date(),
+        pathKind: .direct,
+        activeInterface: "en1",
+        physicalInterface: "en1",
+        reason: "test",
+        downloadBytesPerSecond: 2_000,
+        uploadBytesPerSecond: 1_000,
+        interfaces: [],
+        defaultInterfaces: ["en1"]
+    )
+    try expect(
+        !subThresholdDirect.hasDirectTraffic(threshold: pulseThreshold),
+        "直连吞吐等于阈值时不应启动脉冲"
+    )
+    let activeDirect = NetworkSample(
+        timestamp: Date(),
+        pathKind: .direct,
+        activeInterface: "en1",
+        physicalInterface: "en1",
+        reason: "test",
+        downloadBytesPerSecond: 2_000,
+        uploadBytesPerSecond: 1_001,
+        interfaces: [],
+        defaultInterfaces: ["en1"]
+    )
+    try expect(
+        activeDirect.hasDirectTraffic(threshold: pulseThreshold),
+        "直连吞吐超过 3 KB/s 时应启动绿色脉冲"
+    )
+    let splitTunnelDirect = NetworkSample(
+        timestamp: Date(),
+        pathKind: .vpn,
+        activeInterface: "utun5",
+        physicalInterface: "en1",
+        reason: "test",
+        downloadBytesPerSecond: 5_000,
+        uploadBytesPerSecond: 0,
+        interfaces: [],
+        defaultInterfaces: ["en1"],
+        vpnRouteScope: .splitTunnel,
+        physicalBytesPerSecond: 8_000,
+        vpnBytesPerSecond: 4_000,
+        nonVPNBytesPerSecond: 4_000
+    )
+    try expect(
+        splitTunnelDirect.hasDirectTraffic(threshold: pulseThreshold),
+        "VPN 模式下的直连吞吐也应触发绿色脉冲"
+    )
+
     let unreachableInternet = busyVPN.confirmingPublicInternet(.unreachable)
     try expectEqual(
         unreachableInternet.pathKind,

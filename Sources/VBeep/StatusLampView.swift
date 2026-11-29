@@ -3,7 +3,7 @@ import QuartzCore
 import VBeepCore
 
 enum NetworkTrafficPolicy {
-    static let trafficThreshold: Double = 0
+    static let trafficThreshold: Double = 3_000
 }
 
 final class StatusLampView: NSView {
@@ -13,14 +13,14 @@ final class StatusLampView: NSView {
     private enum LampMode: Equatable {
         case offline
         case direct
-        case vpnIdle
-        case vpnActive
+        case vpn
     }
 
     private let coreLayer = CAShapeLayer()
     private let ringLayer = CAShapeLayer()
     private var mode: LampMode = .offline
-    private var trafficBand: Int?
+    private var directTrafficBand: Int?
+    private var tunnelTrafficBand: Int?
 
     override var intrinsicContentSize: NSSize {
         Self.preferredSize
@@ -68,6 +68,9 @@ final class StatusLampView: NSView {
     }
 
     func update(with sample: NetworkSample) {
+        let hasDirectTraffic = sample.hasDirectTraffic(
+            threshold: NetworkTrafficPolicy.trafficThreshold
+        )
         let hasTunnelTraffic = sample.hasVPNTraffic(
             threshold: NetworkTrafficPolicy.trafficThreshold
         )
@@ -77,32 +80,43 @@ final class StatusLampView: NSView {
             nextMode = .offline
         case .direct:
             nextMode = .direct
-        case .vpn:
-            nextMode = hasTunnelTraffic ? .vpnActive : .vpnIdle
-        case .proxy:
-            nextMode = hasTunnelTraffic ? .vpnActive : .vpnIdle
+        case .vpn, .proxy:
+            nextMode = .vpn
         }
 
-        let nextBand = nextMode == .vpnActive
+        let nextDirectBand = hasDirectTraffic
+            ? trafficBand(for: sample.directBytesPerSecond)
+            : nil
+        let nextTunnelBand = hasTunnelTraffic
             ? trafficBand(for: sample.vpnBytesPerSecond)
             : nil
         let modeChanged = nextMode != mode
-        let bandChanged = nextBand != trafficBand
+        let directBandChanged = nextDirectBand != directTrafficBand
+        let tunnelBandChanged = nextTunnelBand != tunnelTrafficBand
         mode = nextMode
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         applyStaticAppearance(for: nextMode)
-        if nextMode == .vpnActive {
-            if modeChanged || bandChanged {
-                applyPulse(
-                    bytesPerSecond: sample.vpnBytesPerSecond
-                )
+
+        if hasDirectTraffic {
+            if modeChanged || directBandChanged {
+                applyDirectPulse(bytesPerSecond: sample.directBytesPerSecond)
             }
         } else {
-            removePulse()
+            removeDirectPulse()
         }
-        trafficBand = nextBand
+
+        if hasTunnelTraffic {
+            if modeChanged || tunnelBandChanged {
+                applyTunnelPulse(bytesPerSecond: sample.vpnBytesPerSecond)
+            }
+        } else {
+            removeTunnelPulse()
+        }
+
+        directTrafficBand = nextDirectBand
+        tunnelTrafficBand = nextTunnelBand
         CATransaction.commit()
     }
 
@@ -169,22 +183,54 @@ final class StatusLampView: NSView {
         ringLayer.lineWidth = 3.6
         ringLayer.shadowOpacity = 0.25
         ringLayer.shadowRadius = 1.8
-        ringLayer.isHidden = mode != .vpnIdle && mode != .vpnActive
+        ringLayer.isHidden = mode != .vpn
 
         let coreColor: CGColor
         switch mode {
         case .offline:
             coreColor = offline
-        case .direct, .vpnIdle, .vpnActive:
+        case .direct, .vpn:
             coreColor = green
         }
+        coreLayer.opacity = 1
+        coreLayer.transform = CATransform3DIdentity
         coreLayer.fillColor = coreColor
         coreLayer.shadowColor = coreColor
+        coreLayer.shadowOpacity = 0.24
+        coreLayer.shadowRadius = 1.8
         coreLayer.path = corePath(in: bounds, mode: mode)
         coreLayer.shadowPath = coreLayer.path
     }
 
-    private func applyPulse(bytesPerSecond: Double) {
+    private func applyDirectPulse(bytesPerSecond: Double) {
+        let normalized = trafficLevel(bytesPerSecond)
+        let visibleTraffic = max(normalized, 0.18)
+        let pulsesPerSecond = 0.75 + normalized * 1.65
+        let duration = 0.5 / pulsesPerSecond
+
+        let scale = CABasicAnimation(keyPath: "transform.scale")
+        scale.fromValue = 1
+        scale.toValue = 1 + 0.12 * visibleTraffic
+
+        let opacity = CABasicAnimation(keyPath: "opacity")
+        opacity.fromValue = 0.67
+        opacity.toValue = 1
+
+        let shadowOpacity = CABasicAnimation(keyPath: "shadowOpacity")
+        shadowOpacity.fromValue = 0.12
+        shadowOpacity.toValue = 0.68
+
+        let group = CAAnimationGroup()
+        group.animations = [scale, opacity, shadowOpacity]
+        group.duration = duration
+        group.autoreverses = true
+        group.repeatCount = .infinity
+        group.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        group.isRemovedOnCompletion = false
+        coreLayer.add(group, forKey: "directPulse")
+    }
+
+    private func applyTunnelPulse(bytesPerSecond: Double) {
         let normalized = trafficLevel(bytesPerSecond)
         let visibleTraffic = max(normalized, 0.18)
         let pulsesPerSecond = 0.75 + normalized * 1.65
@@ -213,17 +259,21 @@ final class StatusLampView: NSView {
         group.repeatCount = .infinity
         group.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         group.isRemovedOnCompletion = false
-        ringLayer.add(group, forKey: "pulse")
+        ringLayer.add(group, forKey: "tunnelPulse")
     }
 
-    private func removePulse() {
-        ringLayer.removeAnimation(forKey: "pulse")
+    private func removeDirectPulse() {
+        coreLayer.removeAnimation(forKey: "directPulse")
+    }
+
+    private func removeTunnelPulse() {
+        ringLayer.removeAnimation(forKey: "tunnelPulse")
     }
 
     private func corePath(in rect: CGRect, mode: LampMode) -> CGPath {
         let inset: CGFloat
         switch mode {
-        case .vpnIdle, .vpnActive:
+        case .vpn:
             inset = 5.4
         case .offline, .direct:
             inset = 3.8

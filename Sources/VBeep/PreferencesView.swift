@@ -138,13 +138,16 @@ struct PreferencesView: View {
             HStack(spacing: 20) {
                 legend(
                     color: .green,
-                    text: L10n.text("直连", "Direct")
+                    text: L10n.text(
+                        "直连：超过 3 KB/s 脉冲",
+                        "Direct: pulses above 3 KB/s"
+                    )
                 )
                 legend(
                     color: Color(red: 0.76, green: 0.36, blue: 0.98),
                     text: L10n.text(
-                        "VPN/代理：绿芯 + 紫外圈",
-                        "VPN/Proxy: green core + purple ring"
+                        "VPN/代理：外圈脉冲",
+                        "VPN/Proxy: ring pulses"
                     )
                 )
                 legend(

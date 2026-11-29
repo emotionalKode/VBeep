@@ -206,6 +206,17 @@ public struct NetworkSample: Sendable {
         downloadBytesPerSecond + uploadBytesPerSecond
     }
 
+    public var directBytesPerSecond: Double {
+        switch pathKind {
+        case .offline:
+            return 0
+        case .direct:
+            return max(totalBytesPerSecond, nonVPNBytesPerSecond)
+        case .vpn, .proxy:
+            return nonVPNBytesPerSecond
+        }
+    }
+
     public var estimatedNonVPNBytesPerSecond: Double {
         max(physicalBytesPerSecond - vpnBytesPerSecond, 0)
     }
@@ -217,6 +228,10 @@ public struct NetworkSample: Sendable {
     public func hasTunnelTraffic(threshold: Double) -> Bool {
         (pathKind == .vpn || pathKind == .proxy)
             && vpnBytesPerSecond > threshold
+    }
+
+    public func hasDirectTraffic(threshold: Double) -> Bool {
+        pathKind != .offline && directBytesPerSecond > threshold
     }
 
     public func confirmingPublicInternet(

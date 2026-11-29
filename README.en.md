@@ -4,11 +4,12 @@
 
 VBeep is a native macOS menu bar network status indicator:
 
-- Direct connection: solid green lamp
+- Direct connection: solid green lamp; the green lamp pulses when Direct traffic exceeds 3 KB/s
 - Public internet reachable and VPN connected: green core at half the overall diameter with a purple outer ring
-- VPN traffic: the purple outer ring pulses with throughput; higher speeds produce stronger and faster pulses
-- VPN idle: the green core and purple outer ring remain static
-- Only an enabled system HTTP, HTTPS, SOCKS, PAC, or WPAD proxy: green core and purple outer ring, with estimated proxy traffic driving the pulse
+- VPN/proxy traffic above 3 KB/s: the purple outer ring pulses with throughput; higher speeds produce stronger and faster pulses
+- Direct and VPN traffic at the same time: the green core pulses independently based on Direct throughput
+- VPN idle or traffic at or below 3 KB/s: the green core and purple outer ring remain static
+- Only an enabled system HTTP, HTTPS, SOCKS, PAC, or WPAD proxy: green core and purple outer ring, with an outer-ring pulse only when estimated proxy traffic exceeds 3 KB/s
 - Public internet unreachable or physical link down: gray lamp
 
 Click the menu bar icon to view real-time download and upload speeds, a one-minute throughput chart, the active interface, default routes, VPN detection details, and public internet reachability.
@@ -17,7 +18,7 @@ The purple curve combines VPN download and upload traffic, so it remains visible
 
 `nettop` runs in low-CPU mode and refreshes every 5 seconds. Chart history and SwiftUI state publication stop while the popover is closed. While it is visible, speed cards and chart history update once per second, while the menu-bar status still samples every 0.5 seconds.
 
-The menu-bar lamp uses `CAShapeLayer` and Core Animation, with the pulse rendered by the system compositor. The app updates layers only when the network state or throughput band changes instead of replacing the menu-bar image on every frame.
+The menu-bar lamp uses `CAShapeLayer` and Core Animation, with independent animations for the Direct green core and VPN/proxy purple ring. Traffic must be strictly greater than 3,000 B/s before an animation starts. The app updates layers only when the network state or throughput band changes instead of replacing the menu-bar image on every frame.
 
 ## Features
 
@@ -36,6 +37,7 @@ The menu-bar lamp uses `CAShapeLayer` and Core Animation, with the pulse rendere
 - Supports launch at login from Settings
 - Interface supports System, English, and Simplified Chinese
 - Settings displays the app version
+- Direct and VPN/proxy pulse animations use a 3 KB/s threshold and remain static at or below it
 - Manual GitHub update check in Settings; downloads only after a click and verifies SHA-256, version, and code signature before upgrading, with no automatic polling
 - Throughput chart uses purple for estimated VPN/proxy throughput, orange for current upload, and green for connection-attributed Direct throughput
 - Uses no analytics, telemetry, or third-party runtime dependencies
@@ -74,7 +76,7 @@ Manual updates query `https://api.github.com/repos/emotionalKode/VBeep/releases/
 Each release also includes a SHA-256 checksum file:
 
 ```sh
-shasum -a 256 -c VBeep-1.6.0-macOS-arm64.sha256
+shasum -a 256 -c VBeep-1.6.1-macOS-arm64.sha256
 ```
 
 ### Building from source

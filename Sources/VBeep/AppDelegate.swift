@@ -119,6 +119,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             )
                 ? L10n.text("代理 · 传输中", "Proxy · Active")
                 : L10n.text("代理 · 空闲", "Proxy · Idle")
+        } else if sample.pathKind == .direct {
+            status = sample.hasDirectTraffic(
+                threshold: NetworkTrafficPolicy.trafficThreshold
+            )
+                ? L10n.text("直连 · 传输中", "Direct · Active")
+                : L10n.text("直连 · 空闲", "Direct · Idle")
         } else {
             status = sample.pathKind.displayName
         }

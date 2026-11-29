@@ -45,6 +45,12 @@ struct DashboardView: View {
                     Circle()
                         .fill(.green)
                         .frame(width: 12, height: 12)
+                        .shadow(
+                            color: .green.opacity(
+                                hasDirectTraffic ? 0.8 : 0.25
+                            ),
+                            radius: hasDirectTraffic ? 5 : 2
+                        )
                 } else {
                     Circle()
                         .fill(accentColor)
@@ -218,18 +224,27 @@ struct DashboardView: View {
         sample.hasVPNTraffic(threshold: NetworkTrafficPolicy.trafficThreshold)
     }
 
+    private var hasDirectTraffic: Bool {
+        sample.hasDirectTraffic(threshold: NetworkTrafficPolicy.trafficThreshold)
+    }
+
     private var statusLabel: String {
-        guard sample.pathKind == .vpn || sample.pathKind == .proxy else {
+        switch sample.pathKind {
+        case .offline:
             return sample.pathKind.displayName
-        }
-        if sample.pathKind == .proxy {
+        case .direct:
+            return hasDirectTraffic
+                ? L10n.text("直连 · 传输中", "Direct · Active")
+                : L10n.text("直连 · 空闲", "Direct · Idle")
+        case .proxy:
             return hasTunnelTraffic
                 ? L10n.text("代理 · 传输中", "Proxy · Active")
                 : L10n.text("代理 · 空闲", "Proxy · Idle")
+        case .vpn:
+            return hasTunnelTraffic
+                ? L10n.text("VPN · 传输中", "VPN · Active")
+                : L10n.text("VPN · 空闲", "VPN · Idle")
         }
-        return hasTunnelTraffic
-            ? L10n.text("VPN · 传输中", "VPN · Active")
-            : L10n.text("VPN · 空闲", "VPN · Idle")
     }
 
     private var publicInternetLabel: String {
