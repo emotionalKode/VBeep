@@ -22,6 +22,7 @@ final class NetworkMonitor: ObservableObject {
     private let queue = DispatchQueue(label: "com.vbeep.network-monitor", qos: .utility)
     private var timer: DispatchSourceTimer?
     private var sampledPublicInternetState = PublicInternetState.checking
+    private var sampledVPNExitState = VPNExitState.notApplicable
     private var publicProbeRunning = false
     private var nextPublicProbeDate = Date.distantPast
     private var probeStartedWhileIdle = false
@@ -79,7 +80,10 @@ final class NetworkMonitor: ObservableObject {
         refreshProbeScheduleIfNetworkChanged(rawSample)
         startPublicProbeIfNeeded(using: rawSample, at: now)
 
-        var nextSample = rawSample.confirmingPublicInternet(sampledPublicInternetState)
+        var nextSample = rawSample.confirmingPublicInternet(
+            sampledPublicInternetState,
+            vpnExitState: sampledVPNExitState
+        )
         if now < suppressProbeTrafficUntil,
            nextSample.hasVPNTraffic(threshold: 0) {
             nextSample = nextSample.suppressingTraffic()
@@ -105,17 +109,24 @@ final class NetworkMonitor: ObservableObject {
         }
         nextPublicProbeDate = date.addingTimeInterval(30)
 
-        publicInternetProbe.check { [weak self] state in
+        let checksVPNExit = sample.pathKind == .vpn
+        publicInternetProbe.check(
+            includeVPNExit: checksVPNExit
+        ) { [weak self] result in
             guard let self else {
                 return
             }
 
             self.queue.async {
                 let completedAt = Date()
-                self.sampledPublicInternetState = state
+                self.sampledPublicInternetState = result.publicInternetState
+                self.sampledVPNExitState = result.vpnExitState
                 self.publicProbeRunning = false
                 self.nextPublicProbeDate = completedAt.addingTimeInterval(
-                    state == .reachable ? 15 : 5
+                    result.publicInternetState == .reachable
+                        && result.vpnExitState != .unreachable
+                        ? 15
+                        : 5
                 )
                 if self.probeStartedWhileIdle {
                     self.suppressProbeTrafficUntil = completedAt.addingTimeInterval(0.8)
@@ -134,6 +145,10 @@ final class NetworkMonitor: ObservableObject {
 
         if let lastNetworkSignature,
            signature != lastNetworkSignature {
+            sampledPublicInternetState = .checking
+            sampledVPNExitState = sample.pathKind == .vpn
+                ? .checking
+                : .notApplicable
             nextPublicProbeDate = .distantPast
         }
         lastNetworkSignature = signature
@@ -166,6 +181,7 @@ final class NetworkMonitor: ObservableObject {
             history.removeFirst(history.count - 60)
         }
     }
+
 }
 
 extension NetworkMonitor: @unchecked Sendable {}

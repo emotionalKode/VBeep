@@ -107,7 +107,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 ?? L10n.text("无接口", "No interface")
         }
         let status: String
-        if sample.pathKind == .vpn {
+        if sample.isVPNExitUnavailable {
+            status = L10n.text(
+                "VPN · 出口不可达",
+                "VPN · Exit unreachable"
+            )
+        } else if sample.pathKind == .vpn {
             status = sample.hasVPNTraffic(
                 threshold: NetworkTrafficPolicy.trafficThreshold
             )
@@ -132,6 +137,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     private func accessibilitySummary(for sample: NetworkSample) -> String {
+        if sample.isVPNExitUnavailable {
+            return L10n.text(
+                "VPN，出口不可达",
+                "VPN, exit unreachable"
+            )
+        }
         let publicState: String
         switch sample.publicInternetState {
         case .checking:

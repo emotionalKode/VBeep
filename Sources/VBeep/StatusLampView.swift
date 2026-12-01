@@ -14,6 +14,7 @@ final class StatusLampView: NSView {
         case offline
         case direct
         case vpn
+        case vpnUnavailable
     }
 
     private let coreLayer = CAShapeLayer()
@@ -68,20 +69,25 @@ final class StatusLampView: NSView {
     }
 
     func update(with sample: NetworkSample) {
+        let vpnIsUnavailable = sample.isVPNExitUnavailable
         let hasDirectTraffic = sample.hasDirectTraffic(
             threshold: NetworkTrafficPolicy.trafficThreshold
         )
-        let hasTunnelTraffic = sample.hasVPNTraffic(
+        let hasTunnelTraffic = !vpnIsUnavailable && sample.hasVPNTraffic(
             threshold: NetworkTrafficPolicy.trafficThreshold
         )
         let nextMode: LampMode
-        switch sample.pathKind {
-        case .offline:
-            nextMode = .offline
-        case .direct:
-            nextMode = .direct
-        case .vpn, .proxy:
-            nextMode = .vpn
+        if vpnIsUnavailable {
+            nextMode = .vpnUnavailable
+        } else {
+            switch sample.pathKind {
+            case .offline:
+                nextMode = .offline
+            case .direct:
+                nextMode = .direct
+            case .vpn, .proxy:
+                nextMode = .vpn
+            }
         }
 
         let nextDirectBand = hasDirectTraffic
@@ -183,15 +189,20 @@ final class StatusLampView: NSView {
         ringLayer.lineWidth = 3.6
         ringLayer.shadowOpacity = 0.25
         ringLayer.shadowRadius = 1.8
-        ringLayer.isHidden = mode != .vpn
+        ringLayer.isHidden = mode != .vpn && mode != .vpnUnavailable
+
+        let ringColor = mode == .vpnUnavailable ? red : purple
+        ringLayer.strokeColor = ringColor
+        ringLayer.shadowColor = ringColor
 
         let coreColor: CGColor
         switch mode {
         case .offline:
             coreColor = offline
-        case .direct, .vpn:
+        case .direct, .vpn, .vpnUnavailable:
             coreColor = green
         }
+        coreLayer.isHidden = false
         coreLayer.opacity = 1
         coreLayer.transform = CATransform3DIdentity
         coreLayer.fillColor = coreColor
@@ -273,7 +284,7 @@ final class StatusLampView: NSView {
     private func corePath(in rect: CGRect, mode: LampMode) -> CGPath {
         let inset: CGFloat
         switch mode {
-        case .vpn:
+        case .vpn, .vpnUnavailable:
             inset = 5.4
         case .offline, .direct:
             inset = 3.8
@@ -309,6 +320,13 @@ final class StatusLampView: NSView {
         srgbRed: 0.76,
         green: 0.36,
         blue: 0.98,
+        alpha: 1
+    ).cgColor
+
+    private let red = NSColor(
+        srgbRed: 0.95,
+        green: 0.20,
+        blue: 0.22,
         alpha: 1
     ).cgColor
 

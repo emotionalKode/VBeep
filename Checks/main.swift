@@ -505,7 +505,10 @@ do {
         "VPN 模式下的直连吞吐也应触发绿色脉冲"
     )
 
-    let unreachableInternet = busyVPN.confirmingPublicInternet(.unreachable)
+    let unreachableInternet = busyVPN.confirmingPublicInternet(
+        .unreachable,
+        vpnExitState: .unreachable
+    )
     try expectEqual(
         unreachableInternet.pathKind,
         .offline,
@@ -518,16 +521,49 @@ do {
     )
     try expectEqual(
         unreachableInternet.physicalBytesPerSecond,
-        0,
-        "公网不可达时直连曲线应清零"
+        640,
+        "VPN 公网不可达时应保留物理链路统计供直连内芯使用"
     )
     try expectEqual(
         unreachableInternet.publicInternetState,
         .unreachable,
         "离线样本应保留公网不可达状态"
     )
+    try expectEqual(
+        unreachableInternet.detectedPathKind,
+        .vpn,
+        "公网不可达时应保留探测前的 VPN 路由类型"
+    )
+    try expect(
+        !unreachableInternet.isVPNExitUnavailable,
+        "公网整体不可达时应显示普通离线，不显示 VPN 红灯"
+    )
+    try expect(
+        !unreachableInternet.hasVPNTraffic(threshold: 0),
+        "VPN 公网不可达时不应保留隧道脉冲"
+    )
+    let unavailableVPNExit = splitTunnelDirect.confirmingPublicInternet(
+        .reachable,
+        vpnExitState: .unreachable
+    )
+    try expectEqual(
+        unavailableVPNExit.pathKind,
+        .vpn,
+        "基础公网可达但 VPN 出口失败时应保留 VPN 路径"
+    )
+    try expect(
+        unavailableVPNExit.isVPNExitUnavailable,
+        "基础公网可达但 VPN 出口全部失败时应显示红灯"
+    )
+    try expect(
+        unavailableVPNExit.hasDirectTraffic(threshold: pulseThreshold),
+        "VPN 失效红灯期间绿色内芯仍应响应直连吞吐"
+    )
 
-    let reachableInternet = busyVPN.confirmingPublicInternet(.reachable)
+    let reachableInternet = busyVPN.confirmingPublicInternet(
+        .reachable,
+        vpnExitState: .reachable
+    )
     try expectEqual(
         reachableInternet.pathKind,
         .vpn,
@@ -542,8 +578,40 @@ do {
         .reachable,
         "在线样本应保留公网可达状态"
     )
+    try expect(
+        !reachableInternet.isVPNExitUnavailable,
+        "VPN 公网恢复可达后不应继续显示红灯"
+    )
+    let checkingInternet = busyVPN.confirmingPublicInternet(
+        .checking,
+        vpnExitState: .checking
+    )
+    try expect(
+        !checkingInternet.isVPNExitUnavailable,
+        "公网检查中不应提前显示 VPN 失效红灯"
+    )
+    let unreachableDirect = activeDirect.confirmingPublicInternet(
+        .unreachable,
+        vpnExitState: .notApplicable
+    )
+    try expect(
+        !unreachableDirect.isVPNExitUnavailable,
+        "直连公网不可达仍应显示普通离线状态"
+    )
+    let physicallyOffline = offlineSample(pathKind: .offline)
+        .confirmingPublicInternet(
+            .unreachable,
+            vpnExitState: .notApplicable
+        )
+    try expect(
+        !physicallyOffline.isVPNExitUnavailable,
+        "物理链路断开不应误报为 VPN 节点故障"
+    )
     let staleReachableOffline = offlineSample(pathKind: .offline)
-        .confirmingPublicInternet(.reachable)
+        .confirmingPublicInternet(
+            .reachable,
+            vpnExitState: .notApplicable
+        )
     try expectEqual(
         staleReachableOffline.publicInternetState,
         .checking,
@@ -617,6 +685,27 @@ do {
     try expect(
         proxySample.hasTunnelTraffic(threshold: 0),
         "系统代理有吞吐时应启用隧道灯脉冲"
+    )
+    let unreachableProxy = proxySample.confirmingPublicInternet(.unreachable)
+    try expect(
+        !unreachableProxy.isVPNExitUnavailable,
+        "系统代理公网不可达不应误报为 VPN 节点故障"
+    )
+    try expect(
+        PublicInternetResponseValidator.isSuccess(
+            statusCode: 204,
+            data: nil,
+            responseKind: .noContent
+        ),
+        "VPN 出口探测应接受无正文的 HTTP 204"
+    )
+    try expect(
+        !PublicInternetResponseValidator.isSuccess(
+            statusCode: 200,
+            data: Data(),
+            responseKind: .noContent
+        ),
+        "VPN 出口探测不应把 HTTP 200 当作无正文成功"
     )
     try expectEqual(
         proxySample.proxyConfigurations.count,
