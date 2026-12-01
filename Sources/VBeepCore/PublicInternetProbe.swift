@@ -6,31 +6,82 @@ public enum PublicInternetState: Equatable, Sendable {
     case unreachable
 }
 
+public enum VPNExitState: Equatable, Sendable {
+    case notApplicable
+    case checking
+    case reachable
+    case unreachable
+}
+
+public struct PublicInternetProbeResult: Equatable, Sendable {
+    public let publicInternetState: PublicInternetState
+    public let vpnExitState: VPNExitState
+
+    public init(
+        publicInternetState: PublicInternetState,
+        vpnExitState: VPNExitState
+    ) {
+        self.publicInternetState = publicInternetState
+        self.vpnExitState = vpnExitState
+    }
+}
+
 public final class PublicInternetProbe {
     private struct Endpoint {
         let url: URL
         let responseKind: PublicInternetResponseKind
     }
 
+    private final class ProbeAccumulator: @unchecked Sendable {
+        private let lock = NSLock()
+        private var publicReachable = false
+        private var vpnExitReachable = false
+
+        func markPublicReachable() {
+            lock.lock()
+            publicReachable = true
+            lock.unlock()
+        }
+
+        func markVPNExitReachable() {
+            lock.lock()
+            vpnExitReachable = true
+            lock.unlock()
+        }
+
+        func result(includeVPNExit: Bool) -> PublicInternetProbeResult {
+            lock.lock()
+            let publicReachable = publicReachable
+            let vpnExitReachable = vpnExitReachable
+            lock.unlock()
+
+            let publicInternetState: PublicInternetState =
+                publicReachable || vpnExitReachable ? .reachable : .unreachable
+            let vpnExitState: VPNExitState
+            if !includeVPNExit {
+                vpnExitState = .notApplicable
+            } else if vpnExitReachable {
+                vpnExitState = .reachable
+            } else {
+                vpnExitState = .unreachable
+            }
+            return PublicInternetProbeResult(
+                publicInternetState: publicInternetState,
+                vpnExitState: vpnExitState
+            )
+        }
+    }
+
     private let queue = DispatchQueue(
         label: "com.vbeep.public-internet-probe",
         qos: .utility
     )
-    private let session: URLSession
-    private let endpoints: [Endpoint]
+    private let publicEndpoints: [Endpoint]
+    private let vpnExitEndpoints: [Endpoint]
     private var isRunning = false
 
     public init() {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-        configuration.urlCache = nil
-        configuration.httpCookieStorage = nil
-        configuration.httpShouldSetCookies = false
-        configuration.waitsForConnectivity = false
-        configuration.timeoutIntervalForRequest = 2
-        configuration.timeoutIntervalForResource = 2.5
-        session = URLSession(configuration: configuration)
-        endpoints = [
+        publicEndpoints = [
             Endpoint(
                 url: URL(string: "https://captive.apple.com/hotspot-detect.html")!,
                 responseKind: .appleSuccessPage
@@ -38,52 +89,91 @@ public final class PublicInternetProbe {
             Endpoint(
                 url: URL(string: "https://www.apple.com/library/test/success.html")!,
                 responseKind: .appleSuccessPage
-            ),
+            )
+        ]
+        vpnExitEndpoints = [
             Endpoint(
                 url: URL(string: "https://www.cloudflare.com/cdn-cgi/trace")!,
                 responseKind: .cloudflareTrace
+            ),
+            Endpoint(
+                url: URL(string: "https://www.google.com/generate_204")!,
+                responseKind: .noContent
+            ),
+            Endpoint(
+                url: URL(string: "https://www.youtube.com/generate_204")!,
+                responseKind: .noContent
             )
         ]
     }
 
-    deinit {
-        session.invalidateAndCancel()
+    public func check(
+        completion: @escaping @Sendable (PublicInternetState) -> Void
+    ) {
+        check(includeVPNExit: false) { result in
+            completion(result.publicInternetState)
+        }
     }
 
     public func check(
-        completion: @escaping @Sendable (PublicInternetState) -> Void
+        includeVPNExit: Bool,
+        completion: @escaping @Sendable (PublicInternetProbeResult) -> Void
     ) {
         queue.async { [weak self] in
             guard let self, !self.isRunning else {
                 return
             }
             self.isRunning = true
-            self.attempt(index: 0, completion: completion)
+            let session = self.makeSession()
+            let accumulator = ProbeAccumulator()
+            let group = DispatchGroup()
+
+            group.enter()
+            self.probe(
+                session: session,
+                endpoints: self.publicEndpoints,
+                onSuccess: { accumulator.markPublicReachable() },
+                completion: { group.leave() }
+            )
+
+            if includeVPNExit {
+                group.enter()
+                self.probe(
+                    session: session,
+                    endpoints: self.vpnExitEndpoints,
+                    onSuccess: { accumulator.markVPNExitReachable() },
+                    completion: { group.leave() }
+                )
+            }
+
+            group.notify(queue: self.queue) { [weak self] in
+                session.invalidateAndCancel()
+                guard let self else {
+                    return
+                }
+                self.isRunning = false
+                completion(accumulator.result(includeVPNExit: includeVPNExit))
+            }
         }
     }
 
-    private func attempt(
-        index: Int,
-        completion: @escaping @Sendable (PublicInternetState) -> Void
+    private func probe(
+        session: URLSession,
+        endpoints: [Endpoint],
+        onSuccess: @escaping @Sendable () -> Void,
+        completion: @escaping @Sendable () -> Void
     ) {
-        guard index < endpoints.count else {
-            isRunning = false
-            completion(.unreachable)
-            return
-        }
+        let group = DispatchGroup()
+        for endpoint in endpoints {
+            group.enter()
+            var request = URLRequest(url: endpoint.url)
+            request.httpMethod = "GET"
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+            request.timeoutInterval = 2
+            request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
 
-        let endpoint = endpoints[index]
-        var request = URLRequest(url: endpoint.url)
-        request.httpMethod = "GET"
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-        request.timeoutInterval = 2
-
-        let task = session.dataTask(with: request) { [weak self] data, response, error in
-            guard let self else {
-                return
-            }
-
-            self.queue.async {
+            let task = session.dataTask(with: request) {
+                data, response, error in
                 let statusCode = (response as? HTTPURLResponse)?.statusCode
                 if error == nil,
                    let statusCode,
@@ -92,14 +182,26 @@ public final class PublicInternetProbe {
                        data: data,
                        responseKind: endpoint.responseKind
                    ) {
-                    self.isRunning = false
-                    completion(.reachable)
-                } else {
-                    self.attempt(index: index + 1, completion: completion)
+                    onSuccess()
                 }
+                group.leave()
             }
+            task.resume()
         }
-        task.resume()
+        group.notify(queue: queue, execute: completion)
+    }
+
+    private func makeSession() -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.httpShouldUsePipelining = false
+        configuration.waitsForConnectivity = false
+        configuration.timeoutIntervalForRequest = 2
+        configuration.timeoutIntervalForResource = 2.5
+        return URLSession(configuration: configuration)
     }
 }
 
@@ -109,8 +211,15 @@ public enum PublicInternetResponseValidator {
         data: Data?,
         responseKind: PublicInternetResponseKind = .appleSuccessPage
     ) -> Bool {
-        guard (200..<400).contains(statusCode),
-              let data,
+        guard (200..<400).contains(statusCode) else {
+            return false
+        }
+
+        if case .noContent = responseKind {
+            return statusCode == 204
+        }
+
+        guard let data,
               let body = String(data: data, encoding: .utf8) else {
             return false
         }
@@ -122,6 +231,8 @@ public enum PublicInternetResponseValidator {
                 || compact == "success"
         case .cloudflareTrace:
             return compact.contains("colo=")
+        case .noContent:
+            return false
         }
     }
 }
@@ -129,4 +240,5 @@ public enum PublicInternetResponseValidator {
 public enum PublicInternetResponseKind {
     case appleSuccessPage
     case cloudflareTrace
+    case noContent
 }

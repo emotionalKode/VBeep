@@ -30,15 +30,32 @@ struct DashboardView: View {
                     .fill(.primary.opacity(0.06))
                     .frame(width: 34, height: 34)
 
-                if sample.pathKind == .vpn || sample.pathKind == .proxy {
+                if sample.isVPNExitUnavailable {
+                    Circle()
+                        .stroke(vpnUnavailableColor, lineWidth: 5)
+                        .frame(width: 24, height: 24)
+                        .shadow(
+                            color: vpnUnavailableColor.opacity(0.25),
+                            radius: 2
+                        )
+                    Circle()
+                        .fill(.green)
+                        .frame(width: 12, height: 12)
+                        .shadow(
+                            color: .green.opacity(
+                                hasDirectTraffic ? 0.8 : 0.25
+                            ),
+                            radius: hasDirectTraffic ? 5 : 2
+                        )
+                } else if sample.pathKind == .vpn || sample.pathKind == .proxy {
                     Circle()
                         .stroke(
-                            Color(red: 0.76, green: 0.36, blue: 0.98),
+                            accentColor,
                             lineWidth: 5
                         )
                         .frame(width: 24, height: 24)
                         .shadow(
-                            color: Color(red: 0.76, green: 0.36, blue: 0.98)
+                            color: accentColor
                                 .opacity(hasTunnelTraffic ? 0.8 : 0.25),
                             radius: hasTunnelTraffic ? 5 : 2
                         )
@@ -211,6 +228,9 @@ struct DashboardView: View {
     }
 
     private var accentColor: Color {
+        if sample.isVPNExitUnavailable {
+            return vpnUnavailableColor
+        }
         switch sample.pathKind {
         case .offline:
             return .gray
@@ -224,7 +244,10 @@ struct DashboardView: View {
     }
 
     private var hasTunnelTraffic: Bool {
-        sample.hasVPNTraffic(threshold: NetworkTrafficPolicy.trafficThreshold)
+        !sample.isVPNExitUnavailable
+            && sample.hasVPNTraffic(
+                threshold: NetworkTrafficPolicy.trafficThreshold
+            )
     }
 
     private var hasDirectTraffic: Bool {
@@ -232,6 +255,12 @@ struct DashboardView: View {
     }
 
     private var statusLabel: String {
+        if sample.isVPNExitUnavailable {
+            return L10n.text(
+                "VPN · 出口不可达",
+                "VPN · Exit unreachable"
+            )
+        }
         switch sample.pathKind {
         case .offline:
             return sample.pathKind.displayName
@@ -251,6 +280,12 @@ struct DashboardView: View {
     }
 
     private var publicInternetLabel: String {
+        if sample.isVPNExitUnavailable {
+            return L10n.text(
+                "公网可达 · VPN 出口不可达",
+                "Internet reachable · VPN exit unreachable"
+            )
+        }
         switch sample.publicInternetState {
         case .checking:
             return L10n.text(
@@ -310,6 +345,10 @@ struct DashboardView: View {
 
     private var proxySummary: String {
         ProxyConfiguration.summary(for: sample.proxyConfigurations)
+    }
+
+    private var vpnUnavailableColor: Color {
+        Color(red: 0.95, green: 0.20, blue: 0.22)
     }
 }
 

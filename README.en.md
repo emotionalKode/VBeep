@@ -10,7 +10,8 @@ VBeep is a native macOS menu bar network status indicator:
 - Direct and VPN traffic at the same time: the green core pulses independently based on Direct throughput
 - VPN idle or traffic at or below 3 KB/s: the green core and purple outer ring remain static
 - Only an enabled system HTTP, HTTPS, SOCKS, PAC, or WPAD proxy: green core and purple outer ring, with an outer-ring pulse only when estimated proxy traffic exceeds 3 KB/s
-- Public internet unreachable or physical link down: gray lamp
+- Baseline internet reachable but every VPN exit target fails: red outer ring, always on, while the green core continues to show Direct status
+- Direct/proxy public internet unreachable, physical link down, or no usable path: gray lamp
 
 Click the menu bar icon to view real-time download and upload speeds, a one-minute throughput chart, the active interface, default routes, VPN detection details, and public internet reachability.
 
@@ -33,6 +34,7 @@ The menu-bar lamp uses `CAShapeLayer` and Core Animation, with independent anima
 - Prioritizes offline status when the physical Wi-Fi or Ethernet link is unavailable instead of treating a stale VPN route as online
 - Checks all available physical links on multi-homed Macs instead of permanently binding to one stale interface
 - Uses public HTTPS checks to verify actual internet reachability, including operator outages, unpaid service, and captive portals
+- Shows a solid red outer ring when every VPN exit target fails
 - Allows manual VPN interface selection in Settings
 - Supports launch at login from Settings
 - Interface supports System, English, and Simplified Chinese
@@ -55,13 +57,18 @@ The menu-bar lamp uses `CAShapeLayer` and Core Animation, with independent anima
 | Network or system extension | Not required |
 | Runtime dependencies | None |
 
-VBeep uses the system-provided `/usr/sbin/netstat`, `/usr/sbin/ipconfig`, and `/usr/bin/nettop` commands to read routing, physical link, and connection-level traffic state. It checks public internet reachability through the following public HTTPS endpoints:
+VBeep uses the system-provided `/usr/sbin/netstat`, `/usr/sbin/ipconfig`, and `/usr/bin/nettop` commands to read routing, physical link, and connection-level traffic state. It checks baseline public internet reachability through the following public HTTPS endpoints:
 
 - `https://captive.apple.com/hotspot-detect.html`
 - `https://www.apple.com/library/test/success.html`
-- `https://www.cloudflare.com/cdn-cgi/trace` (fallback check)
 
-If a network blocks these endpoints, VBeep will report the public internet as unreachable. The VPN connection, Wi-Fi network, and operator network must be able to complete the HTTPS checks successfully.
+When a VPN path is detected, it additionally checks VPN exit availability through:
+
+- `https://www.cloudflare.com/cdn-cgi/trace`
+- `https://www.google.com/generate_204`
+- `https://www.youtube.com/generate_204`
+
+If a network blocks these endpoints, public internet or VPN exit classification may be affected. The VPN connection, Wi-Fi network, and operator network must be able to complete the relevant HTTPS checks.
 
 System proxy settings are read through macOS `SystemConfiguration`. Enabled HTTP, HTTPS, SOCKS, PAC URLs, and WPAD auto-discovery are supported. VBeep detects PAC state only; macOS performs the actual proxy selection.
 
@@ -78,7 +85,7 @@ If background installation fails, Settings shows the reason. Detailed logs are w
 Each release also includes a SHA-256 checksum file:
 
 ```sh
-shasum -a 256 -c VBeep-1.6.5-macOS-arm64.sha256
+shasum -a 256 -c VBeep-1.7.0-macOS-arm64.sha256
 ```
 
 ### Building from source
@@ -131,9 +138,9 @@ VPN interface names are not fixed. Interfaces such as `utun0` and `utun1` are co
 
 When system proxy settings are enabled without a VPN tunnel, VBeep reports a Proxy path and uses the green-and-purple lamp. The popover lists proxy protocols, hosts, and ports. VPN takes precedence when both VPN and proxy settings are active. PAC can choose Direct or Proxy per URL, so the purple lamp and curve mean that system proxy/PAC settings are enabled and estimated traffic is present; they do not prove that every HTTP connection uses the proxy.
 
-In split-tunnel mode, the internet check may use the direct path, so the panel reports “VPN exit unverified.” The purple ring means VBeep detected a VPN path and throughput; it is not a VPN server health check.
+In split-tunnel mode, the baseline internet check may use the direct path, so VBeep also checks VPN exit endpoints whenever a VPN is detected. The purple ring means the VPN path and exit are healthy. The red ring means baseline public internet remains reachable while every VPN exit endpoint times out. Neither state is the VPN client's own node-health check.
 
-Public internet reachability is checked every 15 seconds while stable, retried every 5 seconds while unreachable, and rechecked immediately when the network path changes. When the VPN is idle, VBeep suppresses the small amount of traffic generated by the reachability check so the check cannot be mistaken for user VPN throughput.
+Public internet and VPN exit reachability are checked every 15 seconds while stable, retried every 5 seconds while unreachable, and rechecked immediately when the network path changes. When the VPN is idle, VBeep suppresses the small amount of traffic generated by the reachability checks so they cannot be mistaken for user VPN throughput.
 
 CI builds, runs the core checks, verifies icon generation, and packages the app on macOS 15.
 
@@ -143,6 +150,7 @@ CI builds, runs the core checks, verifies icon generation, and packages the app 
 - Proxy throughput is an estimate after subtracting `nettop`-attributed Direct traffic. Proxy processes with unknown names may be included in the Direct curve, and VBeep conservatively falls back to physical-link throughput when `nettop` is unavailable.
 - PAC routing is chosen by macOS per URL. VBeep does not evaluate PAC contents and does not guarantee that every connection uses a proxy.
 - Automatic mode depends on common VPN interface types. Generic `tun`/`tap` or unrecognized VPN interfaces must be selected manually in Settings.
+- The VPN red ring requires baseline public internet reachability plus failures from all three Cloudflare, Google, and YouTube exit targets. Split rules, regional restrictions, or failures at the destination services can still affect the result.
 
 ## License
 

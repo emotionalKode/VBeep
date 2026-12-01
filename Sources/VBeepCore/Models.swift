@@ -147,6 +147,7 @@ public struct RoutingTable: Equatable, Sendable {
 public struct NetworkSample: Sendable {
     public let timestamp: Date
     public let pathKind: NetworkPathKind
+    public let detectedPathKind: NetworkPathKind
     public let activeInterface: String?
     public let physicalInterface: String?
     public let reason: String
@@ -156,6 +157,7 @@ public struct NetworkSample: Sendable {
     public let defaultInterfaces: [String]
     public let vpnRouteScope: VPNRouteScope?
     public let publicInternetState: PublicInternetState
+    public let vpnExitState: VPNExitState
     public let physicalBytesPerSecond: Double
     public let vpnBytesPerSecond: Double
     public let nonVPNBytesPerSecond: Double
@@ -173,13 +175,16 @@ public struct NetworkSample: Sendable {
         defaultInterfaces: [String],
         vpnRouteScope: VPNRouteScope? = nil,
         publicInternetState: PublicInternetState = .checking,
+        vpnExitState: VPNExitState? = nil,
         physicalBytesPerSecond: Double = 0,
         vpnBytesPerSecond: Double? = nil,
         nonVPNBytesPerSecond: Double? = nil,
-        proxyConfigurations: [ProxyConfiguration] = []
+        proxyConfigurations: [ProxyConfiguration] = [],
+        detectedPathKind: NetworkPathKind? = nil
     ) {
         self.timestamp = timestamp
         self.pathKind = pathKind
+        self.detectedPathKind = detectedPathKind ?? pathKind
         self.activeInterface = activeInterface
         self.physicalInterface = physicalInterface
         self.reason = reason
@@ -189,6 +194,8 @@ public struct NetworkSample: Sendable {
         self.defaultInterfaces = defaultInterfaces
         self.vpnRouteScope = vpnRouteScope
         self.publicInternetState = publicInternetState
+        self.vpnExitState = vpnExitState
+            ?? (pathKind == .vpn ? .checking : .notApplicable)
         self.physicalBytesPerSecond = physicalBytesPerSecond
         self.vpnBytesPerSecond = vpnBytesPerSecond
             ?? ((pathKind == .vpn || pathKind == .proxy)
@@ -209,7 +216,7 @@ public struct NetworkSample: Sendable {
     public var directBytesPerSecond: Double {
         switch pathKind {
         case .offline:
-            return 0
+            return isVPNExitUnavailable ? nonVPNBytesPerSecond : 0
         case .direct:
             return max(totalBytesPerSecond, nonVPNBytesPerSecond)
         case .vpn, .proxy:
@@ -219,6 +226,13 @@ public struct NetworkSample: Sendable {
 
     public var estimatedNonVPNBytesPerSecond: Double {
         max(physicalBytesPerSecond - vpnBytesPerSecond, 0)
+    }
+
+    public var isVPNExitUnavailable: Bool {
+        pathKind == .vpn
+            && detectedPathKind == .vpn
+            && publicInternetState == .reachable
+            && vpnExitState == .unreachable
     }
 
     public func hasVPNTraffic(threshold: Double) -> Bool {
@@ -231,17 +245,26 @@ public struct NetworkSample: Sendable {
     }
 
     public func hasDirectTraffic(threshold: Double) -> Bool {
-        pathKind != .offline && directBytesPerSecond > threshold
+        (pathKind != .offline || isVPNExitUnavailable)
+            && directBytesPerSecond > threshold
     }
 
     public func confirmingPublicInternet(
-        _ state: PublicInternetState
+        _ state: PublicInternetState,
+        vpnExitState: VPNExitState? = nil
     ) -> NetworkSample {
+        let confirmedVPNExitState = vpnExitState ?? self.vpnExitState
         if state == .reachable {
             if pathKind == .offline {
-                return replacingPublicInternetState(.checking)
+                return replacingPublicInternetState(
+                    .checking,
+                    vpnExitState: confirmedVPNExitState
+                )
             }
-            return replacingPublicInternetState(.reachable)
+            return replacingPublicInternetState(
+                .reachable,
+                vpnExitState: confirmedVPNExitState
+            )
         }
 
         let reason = state == .checking
@@ -266,10 +289,12 @@ public struct NetworkSample: Sendable {
             defaultInterfaces: defaultInterfaces,
             vpnRouteScope: vpnRouteScope,
             publicInternetState: state,
-            physicalBytesPerSecond: 0,
+            vpnExitState: confirmedVPNExitState,
+            physicalBytesPerSecond: physicalBytesPerSecond,
             vpnBytesPerSecond: 0,
-            nonVPNBytesPerSecond: 0,
-            proxyConfigurations: proxyConfigurations
+            nonVPNBytesPerSecond: nonVPNBytesPerSecond,
+            proxyConfigurations: proxyConfigurations,
+            detectedPathKind: detectedPathKind
         )
     }
 
@@ -286,15 +311,18 @@ public struct NetworkSample: Sendable {
             defaultInterfaces: defaultInterfaces,
             vpnRouteScope: vpnRouteScope,
             publicInternetState: publicInternetState,
+            vpnExitState: vpnExitState,
             physicalBytesPerSecond: 0,
             vpnBytesPerSecond: 0,
             nonVPNBytesPerSecond: 0,
-            proxyConfigurations: proxyConfigurations
+            proxyConfigurations: proxyConfigurations,
+            detectedPathKind: detectedPathKind
         )
     }
 
     private func replacingPublicInternetState(
-        _ state: PublicInternetState
+        _ state: PublicInternetState,
+        vpnExitState: VPNExitState
     ) -> NetworkSample {
         NetworkSample(
             timestamp: timestamp,
@@ -308,10 +336,12 @@ public struct NetworkSample: Sendable {
             defaultInterfaces: defaultInterfaces,
             vpnRouteScope: vpnRouteScope,
             publicInternetState: state,
+            vpnExitState: vpnExitState,
             physicalBytesPerSecond: physicalBytesPerSecond,
             vpnBytesPerSecond: vpnBytesPerSecond,
             nonVPNBytesPerSecond: nonVPNBytesPerSecond,
-            proxyConfigurations: proxyConfigurations
+            proxyConfigurations: proxyConfigurations,
+            detectedPathKind: detectedPathKind
         )
     }
 
