@@ -112,6 +112,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 "VPN · 出口不可达",
                 "VPN · Exit unreachable"
             )
+        } else if sample.isVPNExitUnstable {
+            status = L10n.text(
+                "VPN · 连接不稳定",
+                "VPN · Connection unstable"
+            )
         } else if sample.pathKind == .vpn {
             status = sample.hasVPNTraffic(
                 threshold: NetworkTrafficPolicy.trafficThreshold
@@ -141,6 +146,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             return L10n.text(
                 "VPN，出口不可达",
                 "VPN, exit unreachable"
+            )
+        }
+        if sample.isVPNExitUnstable {
+            let health = sample.vpnExitHealth.map(Formatting.vpnHealth)
+                ?? L10n.text("健康数据收集不足", "Insufficient health data")
+            return L10n.text(
+                "VPN，连接不稳定，\(health)",
+                "VPN, connection unstable, \(health)"
             )
         }
         let publicState: String

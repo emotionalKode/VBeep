@@ -158,6 +158,7 @@ public struct NetworkSample: Sendable {
     public let vpnRouteScope: VPNRouteScope?
     public let publicInternetState: PublicInternetState
     public let vpnExitState: VPNExitState
+    public let vpnExitHealth: VPNExitHealthMetrics?
     public let physicalBytesPerSecond: Double
     public let vpnBytesPerSecond: Double
     public let nonVPNBytesPerSecond: Double
@@ -176,6 +177,7 @@ public struct NetworkSample: Sendable {
         vpnRouteScope: VPNRouteScope? = nil,
         publicInternetState: PublicInternetState = .checking,
         vpnExitState: VPNExitState? = nil,
+        vpnExitHealth: VPNExitHealthMetrics? = nil,
         physicalBytesPerSecond: Double = 0,
         vpnBytesPerSecond: Double? = nil,
         nonVPNBytesPerSecond: Double? = nil,
@@ -196,6 +198,7 @@ public struct NetworkSample: Sendable {
         self.publicInternetState = publicInternetState
         self.vpnExitState = vpnExitState
             ?? (pathKind == .vpn ? .checking : .notApplicable)
+        self.vpnExitHealth = vpnExitHealth
         self.physicalBytesPerSecond = physicalBytesPerSecond
         self.vpnBytesPerSecond = vpnBytesPerSecond
             ?? ((pathKind == .vpn || pathKind == .proxy)
@@ -235,6 +238,13 @@ public struct NetworkSample: Sendable {
             && vpnExitState == .unreachable
     }
 
+    public var isVPNExitUnstable: Bool {
+        pathKind == .vpn
+            && detectedPathKind == .vpn
+            && publicInternetState == .reachable
+            && vpnExitState == .unstable
+    }
+
     public func hasVPNTraffic(threshold: Double) -> Bool {
         hasTunnelTraffic(threshold: threshold)
     }
@@ -251,19 +261,23 @@ public struct NetworkSample: Sendable {
 
     public func confirmingPublicInternet(
         _ state: PublicInternetState,
-        vpnExitState: VPNExitState? = nil
+        vpnExitState: VPNExitState? = nil,
+        vpnExitHealth: VPNExitHealthMetrics? = nil
     ) -> NetworkSample {
         let confirmedVPNExitState = vpnExitState ?? self.vpnExitState
+        let confirmedVPNExitHealth = vpnExitHealth ?? self.vpnExitHealth
         if state == .reachable {
             if pathKind == .offline {
                 return replacingPublicInternetState(
                     .checking,
-                    vpnExitState: confirmedVPNExitState
+                    vpnExitState: confirmedVPNExitState,
+                    vpnExitHealth: confirmedVPNExitHealth
                 )
             }
             return replacingPublicInternetState(
                 .reachable,
-                vpnExitState: confirmedVPNExitState
+                vpnExitState: confirmedVPNExitState,
+                vpnExitHealth: confirmedVPNExitHealth
             )
         }
 
@@ -290,6 +304,7 @@ public struct NetworkSample: Sendable {
             vpnRouteScope: vpnRouteScope,
             publicInternetState: state,
             vpnExitState: confirmedVPNExitState,
+            vpnExitHealth: confirmedVPNExitHealth,
             physicalBytesPerSecond: physicalBytesPerSecond,
             vpnBytesPerSecond: 0,
             nonVPNBytesPerSecond: nonVPNBytesPerSecond,
@@ -312,6 +327,7 @@ public struct NetworkSample: Sendable {
             vpnRouteScope: vpnRouteScope,
             publicInternetState: publicInternetState,
             vpnExitState: vpnExitState,
+            vpnExitHealth: vpnExitHealth,
             physicalBytesPerSecond: 0,
             vpnBytesPerSecond: 0,
             nonVPNBytesPerSecond: 0,
@@ -322,7 +338,8 @@ public struct NetworkSample: Sendable {
 
     private func replacingPublicInternetState(
         _ state: PublicInternetState,
-        vpnExitState: VPNExitState
+        vpnExitState: VPNExitState,
+        vpnExitHealth: VPNExitHealthMetrics?
     ) -> NetworkSample {
         NetworkSample(
             timestamp: timestamp,
@@ -337,6 +354,7 @@ public struct NetworkSample: Sendable {
             vpnRouteScope: vpnRouteScope,
             publicInternetState: state,
             vpnExitState: vpnExitState,
+            vpnExitHealth: vpnExitHealth,
             physicalBytesPerSecond: physicalBytesPerSecond,
             vpnBytesPerSecond: vpnBytesPerSecond,
             nonVPNBytesPerSecond: nonVPNBytesPerSecond,

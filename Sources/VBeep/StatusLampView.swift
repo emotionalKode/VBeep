@@ -14,6 +14,7 @@ final class StatusLampView: NSView {
         case offline
         case direct
         case vpn
+        case vpnUnstable
         case vpnUnavailable
     }
 
@@ -70,15 +71,20 @@ final class StatusLampView: NSView {
 
     func update(with sample: NetworkSample) {
         let vpnIsUnavailable = sample.isVPNExitUnavailable
+        let vpnIsUnstable = sample.isVPNExitUnstable
         let hasDirectTraffic = sample.hasDirectTraffic(
             threshold: NetworkTrafficPolicy.trafficThreshold
         )
-        let hasTunnelTraffic = !vpnIsUnavailable && sample.hasVPNTraffic(
-            threshold: NetworkTrafficPolicy.trafficThreshold
-        )
+        let hasTunnelTraffic = !vpnIsUnavailable
+            && !vpnIsUnstable
+            && sample.hasVPNTraffic(
+                threshold: NetworkTrafficPolicy.trafficThreshold
+            )
         let nextMode: LampMode
         if vpnIsUnavailable {
             nextMode = .vpnUnavailable
+        } else if vpnIsUnstable {
+            nextMode = .vpnUnstable
         } else {
             switch sample.pathKind {
             case .offline:
@@ -119,6 +125,14 @@ final class StatusLampView: NSView {
             }
         } else {
             removeTunnelPulse()
+        }
+
+        if nextMode == .vpnUnstable {
+            if modeChanged {
+                applyUnstableBlink()
+            }
+        } else {
+            removeUnstableBlink()
         }
 
         directTrafficBand = nextDirectBand
@@ -189,9 +203,13 @@ final class StatusLampView: NSView {
         ringLayer.lineWidth = 3.6
         ringLayer.shadowOpacity = 0.25
         ringLayer.shadowRadius = 1.8
-        ringLayer.isHidden = mode != .vpn && mode != .vpnUnavailable
+        ringLayer.isHidden = mode != .vpn
+            && mode != .vpnUnstable
+            && mode != .vpnUnavailable
 
-        let ringColor = mode == .vpnUnavailable ? red : purple
+        let ringColor = mode == .vpnUnavailable || mode == .vpnUnstable
+            ? red
+            : purple
         ringLayer.strokeColor = ringColor
         ringLayer.shadowColor = ringColor
 
@@ -199,7 +217,7 @@ final class StatusLampView: NSView {
         switch mode {
         case .offline:
             coreColor = offline
-        case .direct, .vpn, .vpnUnavailable:
+        case .direct, .vpn, .vpnUnstable, .vpnUnavailable:
             coreColor = green
         }
         coreLayer.isHidden = false
@@ -281,10 +299,26 @@ final class StatusLampView: NSView {
         ringLayer.removeAnimation(forKey: "tunnelPulse")
     }
 
+    private func applyUnstableBlink() {
+        let opacity = CABasicAnimation(keyPath: "opacity")
+        opacity.fromValue = 1
+        opacity.toValue = 0.25
+        opacity.duration = 0.6
+        opacity.autoreverses = true
+        opacity.repeatCount = .infinity
+        opacity.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        opacity.isRemovedOnCompletion = false
+        ringLayer.add(opacity, forKey: "unstableBlink")
+    }
+
+    private func removeUnstableBlink() {
+        ringLayer.removeAnimation(forKey: "unstableBlink")
+    }
+
     private func corePath(in rect: CGRect, mode: LampMode) -> CGPath {
         let inset: CGFloat
         switch mode {
-        case .vpn, .vpnUnavailable:
+        case .vpn, .vpnUnstable, .vpnUnavailable:
             inset = 5.4
         case .offline, .direct:
             inset = 3.8

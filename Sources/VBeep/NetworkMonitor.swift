@@ -23,7 +23,8 @@ final class NetworkMonitor: ObservableObject {
     private var timer: DispatchSourceTimer?
     private var sampledPublicInternetState = PublicInternetState.checking
     private var sampledVPNExitState = VPNExitState.notApplicable
-    private var vpnExitHealthGate = VPNExitHealthGate()
+    private var sampledVPNExitHealth: VPNExitHealthMetrics?
+    private var vpnExitHealthTracker = VPNExitHealthTracker()
     private var publicProbeRunning = false
     private var nextPublicProbeDate = Date.distantPast
     private var probeStartedWhileIdle = false
@@ -83,7 +84,8 @@ final class NetworkMonitor: ObservableObject {
 
         var nextSample = rawSample.confirmingPublicInternet(
             sampledPublicInternetState,
-            vpnExitState: sampledVPNExitState
+            vpnExitState: sampledVPNExitState,
+            vpnExitHealth: sampledVPNExitHealth
         )
         if now < suppressProbeTrafficUntil,
            nextSample.hasVPNTraffic(threshold: 0) {
@@ -111,6 +113,7 @@ final class NetworkMonitor: ObservableObject {
         nextPublicProbeDate = date.addingTimeInterval(30)
 
         let checksVPNExit = sample.pathKind == .vpn
+        let probeSignature = networkSignature(for: sample)
         publicInternetProbe.check(
             includeVPNExit: checksVPNExit
         ) { [weak self] result in
@@ -119,25 +122,29 @@ final class NetworkMonitor: ObservableObject {
             }
 
             self.queue.async {
+                guard self.lastNetworkSignature == probeSignature else {
+                    self.publicProbeRunning = false
+                    self.nextPublicProbeDate = .distantPast
+                    self.collectSample()
+                    return
+                }
                 let completedAt = Date()
-                let confirmedVPNExitState: VPNExitState
                 if checksVPNExit,
-                   result.publicInternetState == .reachable {
-                    confirmedVPNExitState = self.vpnExitHealthGate.confirmedState(
-                        observing: result.vpnExitState,
-                        previousState: self.sampledVPNExitState
-                    )
+                   result.publicInternetState == .reachable,
+                   let round = result.vpnExitRound {
+                    self.vpnExitHealthTracker.record(round)
                 } else {
-                    self.vpnExitHealthGate.reset()
-                    confirmedVPNExitState = checksVPNExit
-                        ? .checking
-                        : .notApplicable
+                    self.vpnExitHealthTracker.reset(isVPN: checksVPNExit)
                 }
                 self.sampledPublicInternetState = result.publicInternetState
-                self.sampledVPNExitState = confirmedVPNExitState
+                self.sampledVPNExitState = self.vpnExitHealthTracker.state
+                self.sampledVPNExitHealth = self.vpnExitHealthTracker.metrics
                 self.publicProbeRunning = false
                 self.nextPublicProbeDate = completedAt.addingTimeInterval(
-                    self.probeRetryInterval(for: result)
+                    self.probeRetryInterval(
+                        for: result,
+                        shouldProbeSoon: self.vpnExitHealthTracker.shouldProbeSoon
+                    )
                 )
                 if self.probeStartedWhileIdle {
                     self.suppressProbeTrafficUntil = completedAt.addingTimeInterval(0.8)
@@ -148,29 +155,33 @@ final class NetworkMonitor: ObservableObject {
     }
 
     private func refreshProbeScheduleIfNetworkChanged(_ sample: NetworkSample) {
-        let signature = [
-            sample.pathKind.rawValue,
-            sample.activeInterface ?? "",
-            sample.physicalInterface ?? ""
-        ].joined(separator: "|")
+        let signature = networkSignature(for: sample)
 
         if let lastNetworkSignature,
            signature != lastNetworkSignature {
             sampledPublicInternetState = .checking
-            sampledVPNExitState = sample.pathKind == .vpn
-                ? .checking
-                : .notApplicable
-            vpnExitHealthGate.reset()
+            vpnExitHealthTracker.reset(isVPN: sample.pathKind == .vpn)
+            sampledVPNExitState = vpnExitHealthTracker.state
+            sampledVPNExitHealth = vpnExitHealthTracker.metrics
             nextPublicProbeDate = .distantPast
         }
         lastNetworkSignature = signature
     }
 
+    private func networkSignature(for sample: NetworkSample) -> String {
+        [
+            sample.pathKind.rawValue,
+            sample.activeInterface ?? "",
+            sample.physicalInterface ?? ""
+        ].joined(separator: "|")
+    }
+
     private func probeRetryInterval(
-        for result: PublicInternetProbeResult
+        for result: PublicInternetProbeResult,
+        shouldProbeSoon: Bool
     ) -> TimeInterval {
         result.publicInternetState == .reachable
-            && result.vpnExitState != .unreachable
+            && !shouldProbeSoon
             ? 15
             : 5
     }

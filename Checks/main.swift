@@ -34,6 +34,20 @@ func interface(_ name: String, address: String) -> InterfaceReading {
     )
 }
 
+func vpnProbeRound(
+    successes: Int,
+    latency: TimeInterval = 0.8,
+    total: Int = 3
+) -> VPNExitProbeRound {
+    VPNExitProbeRound(
+        totalRequests: total,
+        successfulLatencies: Array(
+            repeating: latency,
+            count: min(successes, total)
+        )
+    )
+}
+
 do {
     try expectEqual(
         AppLanguage.resolve(
@@ -542,58 +556,166 @@ do {
         !unreachableInternet.hasVPNTraffic(threshold: 0),
         "VPN 公网不可达时不应保留隧道脉冲"
     )
-    var vpnExitHealthGate = VPNExitHealthGate()
-    try expectEqual(
-        vpnExitHealthGate.requiredConsecutiveFailures,
-        2,
-        "默认应要求连续两轮出口失败"
-    )
-    let firstExitFailure = vpnExitHealthGate.confirmedState(
-        observing: .unreachable,
-        previousState: .reachable
+    let measuredProbeRound = VPNExitProbeRound(
+        totalRequests: 3,
+        successfulLatencies: [1.5, 0.7, 0.9]
     )
     try expectEqual(
-        firstExitFailure,
-        .reachable,
-        "首轮出口失败应保留上一次可用状态"
+        measuredProbeRound.successfulRequests,
+        3,
+        "单轮健康明细应统计成功端点"
     )
     try expectEqual(
-        vpnExitHealthGate.consecutiveFailures,
-        1,
-        "首轮失败只应记录一次"
+        measuredProbeRound.medianLatency,
+        0.9,
+        "单轮延迟应使用成功请求中位数"
     )
-    let secondExitFailure = vpnExitHealthGate.confirmedState(
-        observing: .unreachable,
-        previousState: firstExitFailure
-    )
+    var vpnExitHealthTracker = VPNExitHealthTracker()
+    vpnExitHealthTracker.reset(isVPN: true)
     try expectEqual(
-        secondExitFailure,
-        .unreachable,
-        "连续两轮出口全部失败后才应确认红灯"
-    )
-    let recoveredExit = vpnExitHealthGate.confirmedState(
-        observing: .reachable,
-        previousState: secondExitFailure
-    )
-    try expectEqual(
-        recoveredExit,
-        .reachable,
-        "任一轮出口恢复后应立即清除失败状态"
-    )
-    try expectEqual(
-        vpnExitHealthGate.consecutiveFailures,
-        0,
-        "出口恢复后应重置连续失败计数"
-    )
-    vpnExitHealthGate.reset()
-    let startupExitFailure = vpnExitHealthGate.confirmedState(
-        observing: .unreachable,
-        previousState: .checking
-    )
-    try expectEqual(
-        startupExitFailure,
+        vpnExitHealthTracker.state,
         .checking,
-        "启动后的首轮出口失败不应立即显示红灯"
+        "VPN 健康窗口初始应处于检查状态"
+    )
+    vpnExitHealthTracker.record(vpnProbeRound(successes: 3))
+    try expectEqual(
+        vpnExitHealthTracker.state,
+        .reachable,
+        "首轮健康探测应恢复正常状态"
+    )
+    vpnExitHealthTracker.record(vpnProbeRound(successes: 1))
+    try expectEqual(
+        vpnExitHealthTracker.state,
+        .reachable,
+        "单轮部分失败不应立即闪烁"
+    )
+    try expectEqual(
+        vpnExitHealthTracker.lastRoundWasDegraded,
+        true,
+        "低于 2/3 成功应标记为降级轮次"
+    )
+    try expect(
+        vpnExitHealthTracker.shouldProbeSoon,
+        "出现降级轮次后应使用快速复测"
+    )
+    vpnExitHealthTracker.record(vpnProbeRound(successes: 3))
+    vpnExitHealthTracker.record(vpnProbeRound(successes: 1))
+    try expectEqual(
+        vpnExitHealthTracker.state,
+        .unstable,
+        "最近四轮出现两次降级应进入不稳定状态"
+    )
+    let unstableMetrics = vpnExitHealthTracker.metrics
+    try expectEqual(
+        unstableMetrics?.successfulRequests,
+        8,
+        "四轮健康明细应累计成功端点"
+    )
+    try expectEqual(
+        unstableMetrics?.totalRequests,
+        12,
+        "四轮健康明细应累计全部端点"
+    )
+    vpnExitHealthTracker.record(vpnProbeRound(successes: 3))
+    try expectEqual(
+        vpnExitHealthTracker.state,
+        .unstable,
+        "不稳定状态首轮健康后仍应继续确认"
+    )
+    vpnExitHealthTracker.record(vpnProbeRound(successes: 3))
+    try expectEqual(
+        vpnExitHealthTracker.state,
+        .unstable,
+        "不稳定状态第二轮健康后仍应继续确认"
+    )
+    vpnExitHealthTracker.record(vpnProbeRound(successes: 3))
+    try expectEqual(
+        vpnExitHealthTracker.state,
+        .reachable,
+        "连续三轮健康后应恢复正常"
+    )
+    try expectEqual(
+        vpnExitHealthTracker.shouldProbeSoon,
+        false,
+        "恢复正常后应回到常规探测节奏"
+    )
+
+    var outageHealthTracker = VPNExitHealthTracker()
+    outageHealthTracker.reset(isVPN: true)
+    outageHealthTracker.record(vpnProbeRound(successes: 0))
+    try expectEqual(
+        outageHealthTracker.state,
+        .checking,
+        "单轮全部失败不应立即确认不可达"
+    )
+    outageHealthTracker.record(vpnProbeRound(successes: 0))
+    try expectEqual(
+        outageHealthTracker.state,
+        .unreachable,
+        "连续两轮全部失败应确认持续不可达"
+    )
+    outageHealthTracker.record(vpnProbeRound(successes: 3))
+    try expectEqual(
+        outageHealthTracker.state,
+        .unstable,
+        "持续不可达恢复后应先进入不稳定状态"
+    )
+    outageHealthTracker.record(vpnProbeRound(successes: 3))
+    outageHealthTracker.record(vpnProbeRound(successes: 3))
+    try expectEqual(
+        outageHealthTracker.state,
+        .reachable,
+        "持续不可达恢复后连续三轮健康才恢复正常"
+    )
+
+    var latencyHealthTracker = VPNExitHealthTracker()
+    latencyHealthTracker.reset(isVPN: true)
+    latencyHealthTracker.record(vpnProbeRound(successes: 3, latency: 0.8))
+    latencyHealthTracker.record(vpnProbeRound(successes: 3, latency: 0.8))
+    latencyHealthTracker.record(vpnProbeRound(successes: 3, latency: 3.1))
+    try expectEqual(
+        latencyHealthTracker.lastRoundWasDegraded,
+        true,
+        "超过 3 秒下限的响应应标记为高延迟"
+    )
+    latencyHealthTracker.record(vpnProbeRound(successes: 3, latency: 3.1))
+    try expectEqual(
+        latencyHealthTracker.state,
+        .unstable,
+        "最近四轮两次高延迟应进入不稳定状态"
+    )
+
+    var adaptiveLatencyTracker = VPNExitHealthTracker()
+    adaptiveLatencyTracker.reset(isVPN: true)
+    adaptiveLatencyTracker.record(vpnProbeRound(successes: 3, latency: 2.5))
+    adaptiveLatencyTracker.record(vpnProbeRound(successes: 3, latency: 2.5))
+    adaptiveLatencyTracker.record(vpnProbeRound(successes: 3, latency: 4.5))
+    try expectEqual(
+        adaptiveLatencyTracker.lastRoundWasDegraded,
+        false,
+        "慢节点的高延迟阈值应随健康基线自适应提高"
+    )
+
+    var intermittentFailureTracker = VPNExitHealthTracker()
+    intermittentFailureTracker.reset(isVPN: true)
+    intermittentFailureTracker.record(vpnProbeRound(successes: 0))
+    intermittentFailureTracker.record(vpnProbeRound(successes: 1))
+    try expectEqual(
+        intermittentFailureTracker.state,
+        .unstable,
+        "失败与部分成功交替时应进入不稳定而非持续不可达"
+    )
+
+    latencyHealthTracker.reset(isVPN: false)
+    try expectEqual(
+        latencyHealthTracker.state,
+        .notApplicable,
+        "离开 VPN 路径后应清空健康状态"
+    )
+    try expectEqual(
+        latencyHealthTracker.metrics,
+        nil,
+        "路径切换后应清空旧健康明细"
     )
     let unavailableVPNExit = splitTunnelDirect.confirmingPublicInternet(
         .reachable,
@@ -611,6 +733,32 @@ do {
     try expect(
         unavailableVPNExit.hasDirectTraffic(threshold: pulseThreshold),
         "VPN 失效红灯期间绿色内芯仍应响应直连吞吐"
+    )
+    let unstableVPNExit = splitTunnelDirect.confirmingPublicInternet(
+        .reachable,
+        vpnExitState: .unstable,
+        vpnExitHealth: VPNExitHealthMetrics(
+            successfulRequests: 8,
+            totalRequests: 12,
+            medianLatency: 2.4
+        )
+    )
+    try expect(
+        unstableVPNExit.isVPNExitUnstable,
+        "间歇失败或高延迟应显示 VPN 不稳定状态"
+    )
+    try expect(
+        !unstableVPNExit.isVPNExitUnavailable,
+        "不稳定状态不应与持续不可达混淆"
+    )
+    try expectEqual(
+        unstableVPNExit.vpnExitHealth?.successfulRequests,
+        8,
+        "不稳定样本应保留健康明细"
+    )
+    try expect(
+        unstableVPNExit.hasDirectTraffic(threshold: pulseThreshold),
+        "不稳定状态下的绿色内芯仍应响应直连吞吐"
     )
 
     let reachableInternet = busyVPN.confirmingPublicInternet(

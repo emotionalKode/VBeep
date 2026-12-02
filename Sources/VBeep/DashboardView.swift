@@ -30,12 +30,23 @@ struct DashboardView: View {
                     .fill(.primary.opacity(0.06))
                     .frame(width: 34, height: 34)
 
-                if sample.isVPNExitUnavailable {
+                if sample.isVPNExitUnstable {
+                    BlinkingVPNRing(color: vpnAlertColor)
                     Circle()
-                        .stroke(vpnUnavailableColor, lineWidth: 5)
+                        .fill(.green)
+                        .frame(width: 12, height: 12)
+                        .shadow(
+                            color: .green.opacity(
+                                hasDirectTraffic ? 0.8 : 0.25
+                            ),
+                            radius: hasDirectTraffic ? 5 : 2
+                        )
+                } else if sample.isVPNExitUnavailable {
+                    Circle()
+                        .stroke(vpnAlertColor, lineWidth: 5)
                         .frame(width: 24, height: 24)
                         .shadow(
-                            color: vpnUnavailableColor.opacity(0.25),
+                            color: vpnAlertColor.opacity(0.25),
                             radius: 2
                         )
                     Circle()
@@ -189,6 +200,13 @@ struct DashboardView: View {
                 )
             }
 
+            if let health = sample.vpnExitHealth {
+                Label(
+                    Formatting.vpnHealth(health),
+                    systemImage: "waveform.path.ecg"
+                )
+            }
+
             Label(publicInternetLabel, systemImage: "globe")
         }
         .font(.system(size: 11))
@@ -228,8 +246,8 @@ struct DashboardView: View {
     }
 
     private var accentColor: Color {
-        if sample.isVPNExitUnavailable {
-            return vpnUnavailableColor
+        if sample.isVPNExitUnavailable || sample.isVPNExitUnstable {
+            return vpnAlertColor
         }
         switch sample.pathKind {
         case .offline:
@@ -245,6 +263,7 @@ struct DashboardView: View {
 
     private var hasTunnelTraffic: Bool {
         !sample.isVPNExitUnavailable
+            && !sample.isVPNExitUnstable
             && sample.hasVPNTraffic(
                 threshold: NetworkTrafficPolicy.trafficThreshold
             )
@@ -259,6 +278,12 @@ struct DashboardView: View {
             return L10n.text(
                 "VPN · 出口不可达",
                 "VPN · Exit unreachable"
+            )
+        }
+        if sample.isVPNExitUnstable {
+            return L10n.text(
+                "VPN · 连接不稳定",
+                "VPN · Connection unstable"
             )
         }
         switch sample.pathKind {
@@ -284,6 +309,12 @@ struct DashboardView: View {
             return L10n.text(
                 "公网可达 · VPN 出口不可达",
                 "Internet reachable · VPN exit unreachable"
+            )
+        }
+        if sample.isVPNExitUnstable {
+            return L10n.text(
+                "公网可达 · VPN 连接不稳定",
+                "Internet reachable · VPN connection unstable"
             )
         }
         switch sample.publicInternetState {
@@ -347,8 +378,29 @@ struct DashboardView: View {
         ProxyConfiguration.summary(for: sample.proxyConfigurations)
     }
 
-    private var vpnUnavailableColor: Color {
+    private var vpnAlertColor: Color {
         Color(red: 0.95, green: 0.20, blue: 0.22)
+    }
+}
+
+private struct BlinkingVPNRing: View {
+    let color: Color
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 0.1)) { context in
+            let seconds = context.date.timeIntervalSinceReferenceDate
+                .truncatingRemainder(dividingBy: 1.2)
+            let progress = (1 - cos(seconds / 1.2 * 2 * .pi)) / 2
+            let opacity = 1 - progress * 0.75
+            Circle()
+                .stroke(color, lineWidth: 5)
+                .opacity(opacity)
+                .shadow(
+                    color: color.opacity(opacity * 0.35),
+                    radius: 2
+                )
+        }
+        .frame(width: 24, height: 24)
     }
 }
 
