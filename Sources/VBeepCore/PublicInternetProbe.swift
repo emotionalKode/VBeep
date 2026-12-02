@@ -13,6 +13,48 @@ public enum VPNExitState: Equatable, Sendable {
     case unreachable
 }
 
+public struct VPNExitHealthGate: Sendable {
+    public let requiredConsecutiveFailures: Int
+    public private(set) var consecutiveFailures = 0
+
+    public init(requiredConsecutiveFailures: Int = 2) {
+        self.requiredConsecutiveFailures = max(requiredConsecutiveFailures, 1)
+    }
+
+    public mutating func reset() {
+        consecutiveFailures = 0
+    }
+
+    public mutating func confirmedState(
+        observing observedState: VPNExitState,
+        previousState: VPNExitState
+    ) -> VPNExitState {
+        switch observedState {
+        case .notApplicable:
+            reset()
+            return .notApplicable
+        case .checking:
+            return previousState == .notApplicable
+                ? .checking
+                : previousState
+        case .reachable:
+            reset()
+            return .reachable
+        case .unreachable:
+            consecutiveFailures = min(
+                consecutiveFailures + 1,
+                requiredConsecutiveFailures
+            )
+            guard consecutiveFailures >= requiredConsecutiveFailures else {
+                return previousState == .notApplicable
+                    ? .checking
+                    : previousState
+            }
+            return .unreachable
+        }
+    }
+}
+
 public struct PublicInternetProbeResult: Equatable, Sendable {
     public let publicInternetState: PublicInternetState
     public let vpnExitState: VPNExitState
@@ -27,6 +69,9 @@ public struct PublicInternetProbeResult: Equatable, Sendable {
 }
 
 public final class PublicInternetProbe {
+    private static let requestTimeout: TimeInterval = 6
+    private static let resourceTimeout: TimeInterval = 7
+
     private struct Endpoint {
         let url: URL
         let responseKind: PublicInternetResponseKind
@@ -169,7 +214,7 @@ public final class PublicInternetProbe {
             var request = URLRequest(url: endpoint.url)
             request.httpMethod = "GET"
             request.cachePolicy = .reloadIgnoringLocalCacheData
-            request.timeoutInterval = 2
+            request.timeoutInterval = Self.requestTimeout
             request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
 
             let task = session.dataTask(with: request) {
@@ -199,8 +244,8 @@ public final class PublicInternetProbe {
         configuration.httpShouldSetCookies = false
         configuration.httpShouldUsePipelining = false
         configuration.waitsForConnectivity = false
-        configuration.timeoutIntervalForRequest = 2
-        configuration.timeoutIntervalForResource = 2.5
+        configuration.timeoutIntervalForRequest = Self.requestTimeout
+        configuration.timeoutIntervalForResource = Self.resourceTimeout
         return URLSession(configuration: configuration)
     }
 }

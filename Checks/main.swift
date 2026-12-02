@@ -542,6 +542,59 @@ do {
         !unreachableInternet.hasVPNTraffic(threshold: 0),
         "VPN 公网不可达时不应保留隧道脉冲"
     )
+    var vpnExitHealthGate = VPNExitHealthGate()
+    try expectEqual(
+        vpnExitHealthGate.requiredConsecutiveFailures,
+        2,
+        "默认应要求连续两轮出口失败"
+    )
+    let firstExitFailure = vpnExitHealthGate.confirmedState(
+        observing: .unreachable,
+        previousState: .reachable
+    )
+    try expectEqual(
+        firstExitFailure,
+        .reachable,
+        "首轮出口失败应保留上一次可用状态"
+    )
+    try expectEqual(
+        vpnExitHealthGate.consecutiveFailures,
+        1,
+        "首轮失败只应记录一次"
+    )
+    let secondExitFailure = vpnExitHealthGate.confirmedState(
+        observing: .unreachable,
+        previousState: firstExitFailure
+    )
+    try expectEqual(
+        secondExitFailure,
+        .unreachable,
+        "连续两轮出口全部失败后才应确认红灯"
+    )
+    let recoveredExit = vpnExitHealthGate.confirmedState(
+        observing: .reachable,
+        previousState: secondExitFailure
+    )
+    try expectEqual(
+        recoveredExit,
+        .reachable,
+        "任一轮出口恢复后应立即清除失败状态"
+    )
+    try expectEqual(
+        vpnExitHealthGate.consecutiveFailures,
+        0,
+        "出口恢复后应重置连续失败计数"
+    )
+    vpnExitHealthGate.reset()
+    let startupExitFailure = vpnExitHealthGate.confirmedState(
+        observing: .unreachable,
+        previousState: .checking
+    )
+    try expectEqual(
+        startupExitFailure,
+        .checking,
+        "启动后的首轮出口失败不应立即显示红灯"
+    )
     let unavailableVPNExit = splitTunnelDirect.confirmingPublicInternet(
         .reachable,
         vpnExitState: .unreachable
