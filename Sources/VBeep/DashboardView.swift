@@ -254,15 +254,26 @@ struct DashboardView: View {
                 }
             }
 
-            HStack(spacing: 4) {
-                Image(systemName: "signature")
-                Text("by \(AppMetadata.authorName)")
+            HStack(spacing: 8) {
+                Text(versionLabel)
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+
+                Spacer(minLength: 0)
+
+                HStack(spacing: 4) {
+                    Image(systemName: "signature")
+                    Text("by \(AppMetadata.authorName)")
+                }
+                .font(.system(size: 10, weight: .medium, design: .rounded))
             }
-            .font(.system(size: 10, weight: .medium, design: .rounded))
             .foregroundStyle(.tertiary)
-            .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .font(.system(size: 12))
+    }
+
+    private var versionLabel: String {
+        let version = AppMetadata.versionDescription
+        return version == "—" ? version : "v\(version)"
     }
 
     private var accentColor: Color {

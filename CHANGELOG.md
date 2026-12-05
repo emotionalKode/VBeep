@@ -2,6 +2,26 @@
 
 VBeep 的重要变更记录。发布页可直接使用对应版本的章节。
 
+## [1.8.1] - 2026-12-06
+
+### 新增
+
+- 在菜单栏弹窗首页左下角增加当前应用版本号显示（如 `v1.8.1`），与右下角作者署名对齐。
+
+### Added
+
+- Added the current app version label (such as `v1.8.1`) to the bottom-left corner of the menu-bar popover footer, aligned with the author credit on the right.
+
+### 验证
+
+- 核心检查（`VBeepCoreChecks`）、`-warnings-as-errors` 严格构建、release 打包与代码签名验证均通过。
+
+### Verification
+
+- Core checks (`VBeepCoreChecks`), a `-warnings-as-errors` build, release packaging, and code-signature verification all passed.
+
+[1.8.1]: https://github.com/emotionalKode/VBeep/compare/v1.8.0...v1.8.1
+
 ## [1.8.0] - 2026-12-05
 
 ### 新增
