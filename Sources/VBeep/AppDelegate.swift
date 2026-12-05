@@ -67,11 +67,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 NSApp.terminate(nil)
             }
         )
+        let hostingController = NSHostingController(rootView: rootView)
+        hostingController.sizingOptions = .preferredContentSize
         let popover = NSPopover()
         popover.behavior = .transient
         popover.animates = true
         popover.delegate = self
-        popover.contentViewController = NSHostingController(rootView: rootView)
+        popover.contentViewController = hostingController
         self.popover = popover
     }
 
@@ -214,14 +216,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
 
         let view = PreferencesView(monitor: monitor)
+        let hostingController = NSHostingController(rootView: view)
+        hostingController.sizingOptions = .preferredContentSize
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 480, height: 540),
-            styleMask: [.titled, .closable],
+            contentRect: NSRect(x: 0, y: 0, width: 488, height: 560),
+            styleMask: [.titled, .closable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
         window.title = L10n.text("VBeep 设置", "VBeep Settings")
-        window.contentViewController = NSHostingController(rootView: view)
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.isMovableByWindowBackground = true
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.contentViewController = hostingController
         window.isReleasedWhenClosed = false
         window.center()
         window.makeKeyAndOrderFront(nil)

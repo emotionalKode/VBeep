@@ -2,6 +2,32 @@
 
 VBeep 的重要变更记录。发布页可直接使用对应版本的章节。
 
+## [1.8.0] - 2026-12-05
+
+### 新增
+
+- 为前端界面引入 macOS 26+ 原生 Liquid Glass 玻璃视觉效果，覆盖菜单栏状态弹窗与设置窗口。
+- 新增统一玻璃视觉样式层（`GlassStyle`），在 macOS 26+ 上使用 `glassEffect`、`GlassEffectContainer`、`.buttonStyle(.glass)` 与 `NSGlassEffectView` 窗口背景，在 macOS 13–15 及“降低透明度”模式下自动平滑回退。
+- 菜单栏弹窗升级状态灯微染色玻璃徽章、接口玻璃胶囊、下载/上传玻璃速率卡片、轻通透吞吐曲线与连接详情卡片，以及底部横向交互式玻璃按钮。
+- 设置窗口升级为透明标题栏、支持拖拽背景移动的分组玻璃卡片布局，并自适应内容高度。
+
+### Added
+
+- Adopted native macOS 26+ Liquid Glass styling across the menu-bar popover and Settings window.
+- Added a shared glass styling layer (`GlassStyle`) using `glassEffect`, `GlassEffectContainer`, `.buttonStyle(.glass)`, and `NSGlassEffectView` on macOS 26+, with automatic fallback on macOS 13–15 and when Reduce Transparency is enabled.
+- Upgraded the menu-bar popover with tinted glass status badges, a glass interface capsule, glass download/upload speed cards, clear-glass chart and detail surfaces, and horizontal interactive glass action buttons.
+- Redesigned the Settings window with a transparent titlebar, window-background dragging, grouped glass section cards, and automatic preferred-content sizing.
+
+### 验证
+
+- 核心检查（`VBeepCoreChecks`）、`-warnings-as-errors` 严格构建、release 打包与代码签名验证均通过。
+
+### Verification
+
+- Core checks (`VBeepCoreChecks`), a `-warnings-as-errors` build, release packaging, and code-signature verification all passed.
+
+[1.8.0]: https://github.com/emotionalKode/VBeep/compare/v1.7.2...v1.8.0
+
 ## [1.7.2] - 2026-12-02
 
 ### 新增

@@ -9,119 +9,130 @@ struct DashboardView: View {
     private var sample: NetworkSample { monitor.sample }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 14) {
             header
             speedCards
-            chartLegend
-            ThroughputChart(samples: monitor.history)
+            chartSection
             connectionDetails
-            Divider()
             footer
         }
         .padding(18)
-        .frame(width: 340)
-        .background(.ultraThinMaterial)
+        .frame(width: 344)
+        .vbeepPopoverBackdrop()
     }
 
     private var header: some View {
-        HStack(spacing: 10) {
-            ZStack {
-                Circle()
-                    .fill(.primary.opacity(0.06))
-                    .frame(width: 34, height: 34)
-
-                if sample.isVPNExitUnstable {
-                    BlinkingVPNRing(color: vpnAlertColor)
-                    Circle()
-                        .fill(.green)
-                        .frame(width: 12, height: 12)
-                        .shadow(
-                            color: .green.opacity(
-                                hasDirectTraffic ? 0.8 : 0.25
-                            ),
-                            radius: hasDirectTraffic ? 5 : 2
-                        )
-                } else if sample.isVPNExitUnavailable {
-                    Circle()
-                        .stroke(vpnAlertColor, lineWidth: 5)
-                        .frame(width: 24, height: 24)
-                        .shadow(
-                            color: vpnAlertColor.opacity(0.25),
-                            radius: 2
-                        )
-                    Circle()
-                        .fill(.green)
-                        .frame(width: 12, height: 12)
-                        .shadow(
-                            color: .green.opacity(
-                                hasDirectTraffic ? 0.8 : 0.25
-                            ),
-                            radius: hasDirectTraffic ? 5 : 2
-                        )
-                } else if sample.pathKind == .vpn || sample.pathKind == .proxy {
-                    Circle()
-                        .stroke(
-                            accentColor,
-                            lineWidth: 5
-                        )
-                        .frame(width: 24, height: 24)
-                        .shadow(
-                            color: accentColor
-                                .opacity(hasTunnelTraffic ? 0.8 : 0.25),
-                            radius: hasTunnelTraffic ? 5 : 2
-                        )
-                    Circle()
-                        .fill(.green)
-                        .frame(width: 12, height: 12)
-                        .shadow(
-                            color: .green.opacity(
-                                hasDirectTraffic ? 0.8 : 0.25
-                            ),
-                            radius: hasDirectTraffic ? 5 : 2
-                        )
-                } else {
-                    Circle()
-                        .fill(accentColor)
-                        .frame(width: 12, height: 12)
-                        .shadow(color: accentColor.opacity(0.7), radius: 4)
+        GlassContainer(spacing: 10) {
+            HStack(spacing: 10) {
+                ZStack {
+                    if sample.isVPNExitUnstable {
+                        BlinkingVPNRing(color: vpnAlertColor)
+                        Circle()
+                            .fill(.green)
+                            .frame(width: 12, height: 12)
+                            .shadow(
+                                color: .green.opacity(
+                                    hasDirectTraffic ? 0.8 : 0.25
+                                ),
+                                radius: hasDirectTraffic ? 5 : 2
+                            )
+                    } else if sample.isVPNExitUnavailable {
+                        Circle()
+                            .stroke(vpnAlertColor, lineWidth: 5)
+                            .frame(width: 24, height: 24)
+                            .shadow(
+                                color: vpnAlertColor.opacity(0.25),
+                                radius: 2
+                            )
+                        Circle()
+                            .fill(.green)
+                            .frame(width: 12, height: 12)
+                            .shadow(
+                                color: .green.opacity(
+                                    hasDirectTraffic ? 0.8 : 0.25
+                                ),
+                                radius: hasDirectTraffic ? 5 : 2
+                            )
+                    } else if sample.pathKind == .vpn || sample.pathKind == .proxy {
+                        Circle()
+                            .stroke(
+                                accentColor,
+                                lineWidth: 5
+                            )
+                            .frame(width: 24, height: 24)
+                            .shadow(
+                                color: accentColor
+                                    .opacity(hasTunnelTraffic ? 0.8 : 0.25),
+                                radius: hasTunnelTraffic ? 5 : 2
+                            )
+                        Circle()
+                            .fill(.green)
+                            .frame(width: 12, height: 12)
+                            .shadow(
+                                color: .green.opacity(
+                                    hasDirectTraffic ? 0.8 : 0.25
+                                ),
+                                radius: hasDirectTraffic ? 5 : 2
+                            )
+                    } else {
+                        Circle()
+                            .fill(accentColor)
+                            .frame(width: 12, height: 12)
+                            .shadow(color: accentColor.opacity(0.7), radius: 4)
+                    }
                 }
+                .frame(width: 36, height: 36)
+                .vbeepGlassSurface(
+                    in: Circle(),
+                    variant: .regular,
+                    tint: accentColor.opacity(0.16)
+                )
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("VBeep")
+                        .font(.system(size: 16, weight: .semibold, design: .rounded))
+                    Text(statusLabel)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(accentColor)
+                }
+
+                Spacer()
+
+                Text(interfaceLabel)
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .vbeepGlassSurface(in: Capsule(), variant: .regular)
             }
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text("VBeep")
-                    .font(.system(size: 16, weight: .semibold, design: .rounded))
-                Text(statusLabel)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(accentColor)
-            }
-
-            Spacer()
-
-            Text(interfaceLabel)
-                .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 5)
-                .background(.primary.opacity(0.07), in: Capsule())
         }
     }
 
     private var speedCards: some View {
-        HStack(spacing: 10) {
-            SpeedCard(
-                symbol: "arrow.down",
-                label: L10n.text("下载", "Download"),
-                value: Formatting.rate(sample.downloadBytesPerSecond),
-                color: sample.pathKind == .vpn || sample.pathKind == .proxy
-                    ? accentColor
-                    : .green
-            )
-            SpeedCard(
-                symbol: "arrow.up",
-                label: L10n.text("上传", "Upload"),
-                value: Formatting.rate(sample.uploadBytesPerSecond),
-                color: .orange
-            )
+        GlassContainer(spacing: 10) {
+            HStack(spacing: 10) {
+                SpeedCard(
+                    symbol: "arrow.down",
+                    label: L10n.text("下载", "Download"),
+                    value: Formatting.rate(sample.downloadBytesPerSecond),
+                    color: sample.pathKind == .vpn || sample.pathKind == .proxy
+                        ? accentColor
+                        : .green
+                )
+                SpeedCard(
+                    symbol: "arrow.up",
+                    label: L10n.text("上传", "Upload"),
+                    value: Formatting.rate(sample.uploadBytesPerSecond),
+                    color: .orange
+                )
+            }
+        }
+    }
+
+    private var chartSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            chartLegend
+            ThroughputChart(samples: monitor.history)
         }
     }
 
@@ -211,28 +222,37 @@ struct DashboardView: View {
         }
         .font(.system(size: 11))
         .foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(11)
+        .vbeepGlassSurface(
+            in: RoundedRectangle(cornerRadius: 12, style: .continuous),
+            variant: .clear
+        )
     }
 
     private var footer: some View {
-        VStack(spacing: 9) {
-            VStack(alignment: .leading, spacing: 8) {
-                Button(action: openSettings) {
-                    Label(
-                        L10n.text("设置", "Settings"),
-                        systemImage: "gearshape"
-                    )
-                }
-                .buttonStyle(.plain)
+        VStack(spacing: 10) {
+            GlassContainer(spacing: 8) {
+                HStack(spacing: 8) {
+                    Button(action: openSettings) {
+                        Label(
+                            L10n.text("设置", "Settings"),
+                            systemImage: "gearshape"
+                        )
+                        .frame(maxWidth: .infinity)
+                    }
+                    .vbeepGlassButton()
 
-                Button(action: quit) {
-                    Label(
-                        L10n.text("退出 VBeep", "Quit VBeep"),
-                        systemImage: "power"
-                    )
+                    Button(action: quit) {
+                        Label(
+                            L10n.text("退出 VBeep", "Quit VBeep"),
+                            systemImage: "power"
+                        )
+                        .frame(maxWidth: .infinity)
+                    }
+                    .vbeepGlassButton()
                 }
-                .buttonStyle(.plain)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
 
             HStack(spacing: 4) {
                 Image(systemName: "signature")
@@ -427,7 +447,11 @@ private struct SpeedCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(11)
-        .background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 11))
+        .vbeepGlassSurface(
+            in: RoundedRectangle(cornerRadius: 13, style: .continuous),
+            variant: .regular,
+            tint: color.opacity(0.08)
+        )
     }
 }
 
@@ -483,12 +507,13 @@ private struct ThroughputChart: View {
                 context: &context
             )
         }
-        .frame(height: 48)
-        .padding(.horizontal, 2)
-        .background {
-            RoundedRectangle(cornerRadius: 10)
-                .fill(.primary.opacity(0.035))
-        }
+        .frame(height: 52)
+        .padding(.horizontal, 4)
+        .padding(.vertical, 3)
+        .vbeepGlassSurface(
+            in: RoundedRectangle(cornerRadius: 12, style: .continuous),
+            variant: .clear
+        )
         .overlay {
             if samples.count <= 1 {
                 Text(L10n.text("正在采集吞吐…", "Collecting throughput…"))
