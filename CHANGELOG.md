@@ -2,6 +2,26 @@
 
 VBeep 的重要变更记录。发布页可直接使用对应版本的章节。
 
+## [1.8.2] - 2026-12-06
+
+### 修复
+
+- 修复首次打开菜单栏弹窗或设置窗口时“液态玻璃”效果未能完全生效的问题：在展示前先激活应用并完成视图预布局，并在弹窗展示回调中确保窗口成为 Key Window 后刷新布局。
+
+### Fixed
+
+- Fixed an issue where Liquid Glass effects were not fully applied on the first presentation of the menu-bar popover or Settings window by activating the app and pre-laying out views before showing, and ensuring the popover window becomes key and refreshes layout in `popoverDidShow`.
+
+### 验证
+
+- 核心检查（`VBeepCoreChecks`）、`-warnings-as-errors` 严格构建、release 打包与代码签名验证均通过。
+
+### Verification
+
+- Core checks (`VBeepCoreChecks`), a `-warnings-as-errors` build, release packaging, and code-signature verification all passed.
+
+[1.8.2]: https://github.com/emotionalKode/VBeep/compare/v1.8.1...v1.8.2
+
 ## [1.8.1] - 2026-12-06
 
 ### 新增

@@ -200,8 +200,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
         monitor.setDashboardVisible(true)
         monitor.forceRefresh()
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         NSApp.activate(ignoringOtherApps: true)
+        popover.contentViewController?.view.layoutSubtreeIfNeeded()
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        popover.contentViewController?.view.window?.makeKey()
+    }
+
+    func popoverDidShow(_ notification: Notification) {
+        guard let popoverWindow = popover?.contentViewController?.view.window else {
+            return
+        }
+        popoverWindow.makeKey()
+        popoverWindow.contentView?.needsLayout = true
+        popoverWindow.contentView?.layoutSubtreeIfNeeded()
     }
 
     func popoverDidClose(_ notification: Notification) {
@@ -209,9 +220,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     private func openPreferences() {
+        NSApp.activate(ignoringOtherApps: true)
+
         if let preferencesWindow {
             preferencesWindow.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
             return
         }
 
@@ -232,9 +244,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         window.backgroundColor = .clear
         window.contentViewController = hostingController
         window.isReleasedWhenClosed = false
+        hostingController.view.layoutSubtreeIfNeeded()
         window.center()
         window.makeKeyAndOrderFront(nil)
         preferencesWindow = window
-        NSApp.activate(ignoringOtherApps: true)
     }
 }
