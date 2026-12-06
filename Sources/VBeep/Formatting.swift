@@ -26,7 +26,7 @@ enum Formatting {
         } ?? "—"
         return L10n.text(
             "VPN健康度：端点成功率 \(successPercentage)% · 中位响应 \(latency)",
-            "VPN status: \(successPercentage)% endpoint success · median \(latency)"
+            "VPN status: \(successPercentage)% success · latency \(latency)"
         )
     }
 }

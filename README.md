@@ -87,7 +87,7 @@ VBeep 是一个原生 macOS 菜单栏网络状态灯：
 发布包同时提供 SHA-256 校验文件。校验命令：
 
 ```sh
-shasum -a 256 -c VBeep-1.8.3-macOS-arm64.sha256
+shasum -a 256 -c VBeep-1.8.4-macOS-arm64.sha256
 ```
 
 ### 从源码构建

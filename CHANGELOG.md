@@ -2,6 +2,26 @@
 
 VBeep 的重要变更记录。发布页可直接使用对应版本的章节。
 
+## [1.8.4] - 2026-12-06
+
+### 改进
+
+- 精简英文界面的 VPN 状态描述：去掉 `endpoint` 字段并将 `median` 改为 `latency`（`VPN status: XX% success · latency X.X s`）。
+
+### Improved
+
+- Simplified the English VPN status label by removing `endpoint` and replacing `median` with `latency` (`VPN status: XX% success · latency X.X s`).
+
+### 验证
+
+- 核心检查（`VBeepCoreChecks`）、`-warnings-as-errors` 严格构建、release 打包与代码签名验证均通过。
+
+### Verification
+
+- Core checks (`VBeepCoreChecks`), a `-warnings-as-errors` build, release packaging, and code-signature verification all passed.
+
+[1.8.4]: https://github.com/emotionalKode/VBeep/compare/v1.8.3...v1.8.4
+
 ## [1.8.3] - 2026-12-06
 
 ### 改进
