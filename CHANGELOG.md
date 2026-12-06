@@ -2,6 +2,28 @@
 
 VBeep 的重要变更记录。发布页可直接使用对应版本的章节。
 
+## [1.8.3] - 2026-12-06
+
+### 改进
+
+- 将“健康窗口 / Health window”文案调整为“VPN健康度 / VPN status”。
+- 修复菜单栏弹窗详情卡片中较长英文文本超出容器框架的问题，统一支持多行自动换行与垂直自适应。
+
+### Improved
+
+- Renamed the "Health window" label to "VPN status" (and "健康窗口" to "VPN健康度").
+- Fixed long English detail lines overflowing the popover card frame by enabling uniform multi-line wrapping and vertical sizing in `connectionDetails`.
+
+### 验证
+
+- 核心检查（`VBeepCoreChecks`）、`-warnings-as-errors` 严格构建、release 打包与代码签名验证均通过。
+
+### Verification
+
+- Core checks (`VBeepCoreChecks`), a `-warnings-as-errors` build, release packaging, and code-signature verification all passed.
+
+[1.8.3]: https://github.com/emotionalKode/VBeep/compare/v1.8.2...v1.8.3
+
 ## [1.8.2] - 2026-12-06
 
 ### 修复

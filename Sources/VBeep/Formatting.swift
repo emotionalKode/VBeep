@@ -25,8 +25,8 @@ enum Formatting {
             String(format: "%.1f s", $0)
         } ?? "—"
         return L10n.text(
-            "健康窗口：端点成功率 \(successPercentage)% · 中位响应 \(latency)",
-            "Health window: \(successPercentage)% endpoint success · median \(latency)"
+            "VPN健康度：端点成功率 \(successPercentage)% · 中位响应 \(latency)",
+            "VPN status: \(successPercentage)% endpoint success · median \(latency)"
         )
     }
 }

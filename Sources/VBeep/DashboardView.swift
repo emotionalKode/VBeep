@@ -166,16 +166,15 @@ struct DashboardView: View {
 
     private var connectionDetails: some View {
         VStack(alignment: .leading, spacing: 7) {
-            Label {
-                Text(sample.reason)
-                    .lineLimit(2)
-            } icon: {
-                Image(systemName: "point.3.connected.trianglepath.dotted")
-            }
+            detailLabel(
+                sample.reason,
+                systemImage: "point.3.connected.trianglepath.dotted",
+                lineLimit: 3
+            )
 
             if let physicalInterface = sample.physicalInterface,
                let vpnInterface = sample.pathKind == .vpn ? sample.activeInterface : nil {
-                Label(
+                detailLabel(
                     L10n.text(
                         "VPN \(vpnInterface) · 物理链路 \(physicalInterface)",
                         "VPN \(vpnInterface) · Physical link \(physicalInterface)"
@@ -184,7 +183,7 @@ struct DashboardView: View {
                 )
             } else if sample.pathKind == .proxy,
                       let physicalInterface = sample.physicalInterface {
-                Label(
+                detailLabel(
                     L10n.text(
                         "物理链路 \(physicalInterface)",
                         "Physical link \(physicalInterface)"
@@ -192,7 +191,7 @@ struct DashboardView: View {
                     systemImage: "network"
                 )
             } else if !sample.defaultInterfaces.isEmpty {
-                Label(
+                detailLabel(
                     L10n.text(
                         "默认路由：\(sample.defaultInterfaces.joined(separator: ", "))",
                         "Default routes: \(sample.defaultInterfaces.joined(separator: ", "))"
@@ -202,7 +201,7 @@ struct DashboardView: View {
             }
 
             if !sample.proxyConfigurations.isEmpty {
-                Label(
+                detailLabel(
                     L10n.text(
                         "系统代理：\(proxySummary)",
                         "System proxy: \(proxySummary)"
@@ -212,13 +211,13 @@ struct DashboardView: View {
             }
 
             if let health = sample.vpnExitHealth {
-                Label(
+                detailLabel(
                     Formatting.vpnHealth(health),
                     systemImage: "waveform.path.ecg"
                 )
             }
 
-            Label(publicInternetLabel, systemImage: "globe")
+            detailLabel(publicInternetLabel, systemImage: "globe")
         }
         .font(.system(size: 11))
         .foregroundStyle(.secondary)
@@ -228,6 +227,21 @@ struct DashboardView: View {
             in: RoundedRectangle(cornerRadius: 12, style: .continuous),
             variant: .clear
         )
+    }
+
+    private func detailLabel(
+        _ text: String,
+        systemImage: String,
+        lineLimit: Int? = nil
+    ) -> some View {
+        Label {
+            Text(text)
+                .lineLimit(lineLimit)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: systemImage)
+        }
     }
 
     private var footer: some View {
