@@ -5,6 +5,7 @@ enum PreferenceKey {
     static let detectionMode = "networkDetectionMode"
     static let manualInterface = "manualVPNInterface"
     static let appLanguage = AppLanguage.storageKey
+    static let dashboardChartMode = "dashboardChartMode"
 }
 
 enum Preferences {
@@ -12,7 +13,8 @@ enum Preferences {
         UserDefaults.standard.register(defaults: [
             PreferenceKey.detectionMode: DetectionMode.automatic.rawValue,
             PreferenceKey.manualInterface: "",
-            PreferenceKey.appLanguage: AppLanguage.system.rawValue
+            PreferenceKey.appLanguage: AppLanguage.system.rawValue,
+            PreferenceKey.dashboardChartMode: "traffic"
         ])
     }
 

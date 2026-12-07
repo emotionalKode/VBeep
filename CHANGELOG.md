@@ -2,6 +2,36 @@
 
 VBeep 的重要变更记录。发布页可直接使用对应版本的章节。
 
+## [1.9.0] - 2026-12-07
+
+### 新增
+
+- 菜单栏弹窗图表区域新增「吞吐 / 健康度」模式切换按钮，支持记忆上次选择的图表模式。
+- 新增 VPN 健康度连续折线图：以紫色折线展示最近多轮窗口成功率、青色折线展示中位延迟，并在图表右侧实时标出最新成功率与延迟数值，数据源与下方详情文字完全同步。
+
+### 修复
+
+- 修复弹窗图表模式切换按钮未选中区域热区缺失及外层玻璃容器拦截点击事件的问题。
+
+### Added
+
+- Added a Traffic / Health mode switcher to the menu-bar popover chart area with persisted mode selection.
+- Added a continuous VPN Health line chart plotting rolling-window success rate (purple) and median latency (cyan) with live numeric readouts on the right, fully synchronized with the detail summary below.
+
+### Fixed
+
+- Fixed intermittent unresponsive clicks on the chart mode switcher by adding full-capsule hit targets and removing interactive gesture interception from the outer glass container.
+
+### 验证
+
+- 核心检查（`VBeepCoreChecks`）、`-warnings-as-errors` 严格构建、release 打包与代码签名验证均通过。
+
+### Verification
+
+- Core checks (`VBeepCoreChecks`), a `-warnings-as-errors` build, release packaging, and code-signature verification all passed.
+
+[1.9.0]: https://github.com/emotionalKode/VBeep/compare/v1.8.4...v1.9.0
+
 ## [1.8.4] - 2026-12-06
 
 ### 改进

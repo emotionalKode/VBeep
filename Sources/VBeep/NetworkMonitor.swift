@@ -11,9 +11,27 @@ struct ThroughputPoint: Identifiable {
     let nonVPN: Double
 }
 
+struct VPNHealthPoint: Identifiable {
+    let id = UUID()
+    let date: Date
+    let successfulRequests: Int
+    let totalRequests: Int
+    let medianLatency: TimeInterval?
+
+    var successRate: Double {
+        guard totalRequests > 0 else {
+            return 0
+        }
+        return Double(successfulRequests) / Double(totalRequests)
+    }
+}
+
 final class NetworkMonitor: ObservableObject {
+    private static let maxVPNHealthHistoryCount = 24
+
     @Published private(set) var sample = NetworkSample.empty
     @Published private(set) var history: [ThroughputPoint] = []
+    @Published private(set) var vpnHealthHistory: [VPNHealthPoint] = []
 
     var onStatusSample: ((NetworkSample) -> Void)?
 
@@ -24,6 +42,7 @@ final class NetworkMonitor: ObservableObject {
     private var sampledPublicInternetState = PublicInternetState.checking
     private var sampledVPNExitState = VPNExitState.notApplicable
     private var sampledVPNExitHealth: VPNExitHealthMetrics?
+    private var sampledVPNHealthHistory: [VPNHealthPoint] = []
     private var vpnExitHealthTracker = VPNExitHealthTracker()
     private var publicProbeRunning = false
     private var nextPublicProbeDate = Date.distantPast
@@ -71,6 +90,7 @@ final class NetworkMonitor: ObservableObject {
         lastUIUpdateDate = .distantPast
         if visible {
             sample = latestSample
+            vpnHealthHistory = sampledVPNHealthHistory
         } else {
             history.removeAll()
         }
@@ -133,8 +153,15 @@ final class NetworkMonitor: ObservableObject {
                    result.publicInternetState == .reachable,
                    let round = result.vpnExitRound {
                     self.vpnExitHealthTracker.record(round)
+                    if let metrics = self.vpnExitHealthTracker.metrics {
+                        self.appendVPNHealthPoint(
+                            from: metrics,
+                            at: completedAt
+                        )
+                    }
                 } else {
                     self.vpnExitHealthTracker.reset(isVPN: checksVPNExit)
+                    self.sampledVPNHealthHistory.removeAll()
                 }
                 self.sampledPublicInternetState = result.publicInternetState
                 self.sampledVPNExitState = self.vpnExitHealthTracker.state
@@ -163,6 +190,7 @@ final class NetworkMonitor: ObservableObject {
             vpnExitHealthTracker.reset(isVPN: sample.pathKind == .vpn)
             sampledVPNExitState = vpnExitHealthTracker.state
             sampledVPNExitHealth = vpnExitHealthTracker.metrics
+            sampledVPNHealthHistory.removeAll()
             nextPublicProbeDate = .distantPast
         }
         lastNetworkSignature = signature
@@ -198,6 +226,7 @@ final class NetworkMonitor: ObservableObject {
         }
         lastUIUpdateDate = nextSample.timestamp
         sample = nextSample
+        vpnHealthHistory = sampledVPNHealthHistory
         history.append(
             ThroughputPoint(
                 date: nextSample.timestamp,
@@ -211,6 +240,28 @@ final class NetworkMonitor: ObservableObject {
         // Keep one minute of samples at the normal 1-second UI cadence.
         if history.count > 60 {
             history.removeFirst(history.count - 60)
+        }
+    }
+
+    private func appendVPNHealthPoint(
+        from metrics: VPNExitHealthMetrics,
+        at date: Date
+    ) {
+        guard metrics.totalRequests > 0 else {
+            return
+        }
+        sampledVPNHealthHistory.append(
+            VPNHealthPoint(
+                date: date,
+                successfulRequests: metrics.successfulRequests,
+                totalRequests: metrics.totalRequests,
+                medianLatency: metrics.medianLatency
+            )
+        )
+        if sampledVPNHealthHistory.count > Self.maxVPNHealthHistoryCount {
+            sampledVPNHealthHistory.removeFirst(
+                sampledVPNHealthHistory.count - Self.maxVPNHealthHistoryCount
+            )
         }
     }
 

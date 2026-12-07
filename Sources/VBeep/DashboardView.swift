@@ -1,12 +1,40 @@
 import SwiftUI
 import VBeepCore
 
+private enum DashboardChartMode: String, CaseIterable {
+    case traffic
+    case vpnHealth
+
+    var title: String {
+        switch self {
+        case .traffic:
+            return L10n.text("吞吐", "Traffic")
+        case .vpnHealth:
+            return L10n.text("健康度", "Health")
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .traffic:
+            return "chart.xyaxis.line"
+        case .vpnHealth:
+            return "waveform.path.ecg"
+        }
+    }
+}
+
 struct DashboardView: View {
     @ObservedObject var monitor: NetworkMonitor
+    @AppStorage(PreferenceKey.dashboardChartMode)
+    private var chartModeRaw = DashboardChartMode.traffic.rawValue
     let openSettings: () -> Void
     let quit: () -> Void
 
     private var sample: NetworkSample { monitor.sample }
+    private var chartMode: DashboardChartMode {
+        DashboardChartMode(rawValue: chartModeRaw) ?? .traffic
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -131,28 +159,88 @@ struct DashboardView: View {
 
     private var chartSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            chartLegend
-            ThroughputChart(samples: monitor.history)
+            HStack(spacing: 8) {
+                chartLegend
+                Spacer(minLength: 0)
+                chartModePicker
+            }
+            switch chartMode {
+            case .traffic:
+                ThroughputChart(samples: monitor.history)
+            case .vpnHealth:
+                VPNHealthChart(
+                    samples: monitor.vpnHealthHistory,
+                    pathKind: sample.pathKind
+                )
+            }
         }
     }
 
+    @ViewBuilder
     private var chartLegend: some View {
-        HStack(spacing: 12) {
-            chartLegendItem(
-                color: Color(red: 0.76, green: 0.36, blue: 0.98),
-                text: tunnelLegendLabel
-            )
-            chartLegendItem(
-                color: .orange,
-                text: L10n.text("上传", "Upload")
-            )
-            chartLegendItem(
-                color: .green,
-                text: L10n.text("直连", "Direct")
-            )
+        switch chartMode {
+        case .traffic:
+            HStack(spacing: 10) {
+                chartLegendItem(
+                    color: Color(red: 0.76, green: 0.36, blue: 0.98),
+                    text: tunnelLegendLabel
+                )
+                chartLegendItem(
+                    color: .orange,
+                    text: L10n.text("上传", "Upload")
+                )
+                chartLegendItem(
+                    color: .green,
+                    text: L10n.text("直连", "Direct")
+                )
+            }
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(.secondary)
+        case .vpnHealth:
+            HStack(spacing: 10) {
+                chartLegendItem(
+                    color: Color(red: 0.76, green: 0.36, blue: 0.98),
+                    text: L10n.text("成功率", "Success")
+                )
+                chartLegendItem(
+                    color: .cyan,
+                    text: L10n.text("延迟", "Latency")
+                )
+            }
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(.secondary)
         }
-        .font(.system(size: 10, weight: .medium))
-        .foregroundStyle(.secondary)
+    }
+
+    private var chartModePicker: some View {
+        HStack(spacing: 2) {
+            ForEach(DashboardChartMode.allCases, id: \.rawValue) { mode in
+                let isSelected = mode == chartMode
+                Button {
+                    chartModeRaw = mode.rawValue
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: mode.systemImage)
+                            .font(.system(size: 9, weight: .semibold))
+                        Text(mode.title)
+                            .font(.system(size: 9.5, weight: .medium))
+                    }
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4)
+                    .foregroundStyle(isSelected ? .primary : .secondary)
+                    .background {
+                        if isSelected {
+                            Capsule()
+                                .fill(.primary.opacity(0.14))
+                        }
+                    }
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(2)
+        .vbeepGlassSurface(in: Capsule(), variant: .clear)
     }
 
     private func chartLegendItem(color: Color, text: String) -> some View {
@@ -501,9 +589,9 @@ private struct ThroughputChart: View {
                 height: max(size.height - inset * 2, 1)
             )
 
-            drawSeries(
+            drawChartSeries(
                 samples: samples,
-                value: \.nonVPN,
+                value: { $0.nonVPN },
                 color: .green,
                 maxValue: maxValue,
                 inset: inset,
@@ -511,9 +599,9 @@ private struct ThroughputChart: View {
                 lineWidth: 2.6,
                 context: &context
             )
-            drawSeries(
+            drawChartSeries(
                 samples: samples,
-                value: \.vpn,
+                value: { $0.vpn },
                 color: Color(red: 0.76, green: 0.36, blue: 0.98),
                 maxValue: maxValue,
                 inset: inset,
@@ -521,9 +609,9 @@ private struct ThroughputChart: View {
                 lineWidth: 1.4,
                 context: &context
             )
-            drawSeries(
+            drawChartSeries(
                 samples: samples,
-                value: \.upload,
+                value: { $0.upload },
                 color: .orange,
                 maxValue: maxValue,
                 inset: inset,
@@ -547,33 +635,136 @@ private struct ThroughputChart: View {
             }
         }
     }
+}
 
-    private func drawSeries(
-        samples: [ThroughputPoint],
-        value: KeyPath<ThroughputPoint, Double>,
-        color: Color,
-        maxValue: Double,
-        inset: CGFloat,
-        size: CGSize,
-        lineWidth: CGFloat,
-        context: inout GraphicsContext
-    ) {
-        var path = Path()
-        for (index, sample) in samples.enumerated() {
-            let x = inset + CGFloat(index) / CGFloat(max(samples.count - 1, 1)) * size.width
-            let normalized = min(sample[keyPath: value] / maxValue, 1)
-            let y = inset + size.height - CGFloat(normalized) * size.height
+private func drawChartSeries<Sample>(
+    samples: [Sample],
+    value: (Sample) -> Double,
+    color: Color,
+    maxValue: Double,
+    inset: CGFloat,
+    size: CGSize,
+    lineWidth: CGFloat,
+    context: inout GraphicsContext
+) {
+    var path = Path()
+    for (index, sample) in samples.enumerated() {
+        let x = inset + CGFloat(index) / CGFloat(max(samples.count - 1, 1)) * size.width
+        let normalized = min(max(value(sample) / maxValue, 0), 1)
+        let y = inset + size.height - CGFloat(normalized) * size.height
 
-            if index == 0 {
-                path.move(to: CGPoint(x: x, y: y))
-            } else {
-                path.addLine(to: CGPoint(x: x, y: y))
+        if index == 0 {
+            path.move(to: CGPoint(x: x, y: y))
+        } else {
+            path.addLine(to: CGPoint(x: x, y: y))
+        }
+    }
+    context.stroke(
+        path,
+        with: .color(color.opacity(0.82)),
+        lineWidth: lineWidth
+    )
+}
+
+private struct VPNHealthChart: View {
+    let samples: [VPNHealthPoint]
+    let pathKind: NetworkPathKind
+
+    private let successColor = Color(red: 0.76, green: 0.36, blue: 0.98)
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Canvas { context, size in
+                guard samples.count > 1 else {
+                    return
+                }
+
+                let inset: CGFloat = 2
+                let chartSize = CGSize(
+                    width: max(size.width - inset * 2, 1),
+                    height: max(size.height - inset * 2, 1)
+                )
+                let maxLatency = max(
+                    samples.compactMap(\.medianLatency).max() ?? 1,
+                    3.0
+                )
+
+                drawChartSeries(
+                    samples: samples,
+                    value: { $0.successRate },
+                    color: successColor,
+                    maxValue: 1,
+                    inset: inset,
+                    size: chartSize,
+                    lineWidth: 2.2,
+                    context: &context
+                )
+                drawChartSeries(
+                    samples: samples,
+                    value: { $0.medianLatency ?? 0 },
+                    color: .cyan,
+                    maxValue: maxLatency,
+                    inset: inset,
+                    size: chartSize,
+                    lineWidth: 1.4,
+                    context: &context
+                )
+            }
+
+            if samples.count > 1, let latest = samples.last {
+                VStack(alignment: .trailing, spacing: 5) {
+                    metricBadge(
+                        color: successColor,
+                        text: "\(Int((latest.successRate * 100).rounded()))%"
+                    )
+                    metricBadge(
+                        color: .cyan,
+                        text: latest.medianLatency.map {
+                            String(format: "%.1fs", $0)
+                        } ?? "—"
+                    )
+                }
+                .padding(.trailing, 4)
             }
         }
-        context.stroke(
-            path,
-            with: .color(color.opacity(0.82)),
-            lineWidth: lineWidth
+        .frame(height: 52)
+        .padding(.horizontal, 4)
+        .padding(.vertical, 3)
+        .vbeepGlassSurface(
+            in: RoundedRectangle(cornerRadius: 12, style: .continuous),
+            variant: .clear
+        )
+        .overlay {
+            if samples.count <= 1 {
+                Text(emptyMessage)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.tertiary)
+            }
+        }
+    }
+
+    private func metricBadge(color: Color, text: String) -> some View {
+        HStack(spacing: 4) {
+            Circle()
+                .fill(color)
+                .frame(width: 5, height: 5)
+            Text(text)
+                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var emptyMessage: String {
+        if pathKind != .vpn && samples.isEmpty {
+            return L10n.text(
+                "未连接 VPN · 暂无健康采样",
+                "VPN not active · No health samples"
+            )
+        }
+        return L10n.text(
+            "正在采集 VPN 健康度…",
+            "Collecting VPN health…"
         )
     }
 }
